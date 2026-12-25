@@ -7,7 +7,7 @@
 <style>
  body{margin:0;background:#0b0b10;color:#eee;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;touch-action:manipulation}
  h1{font-size:18px;margin:10px 0 4px;text-align:center}
- #stage{position:relative;width:min(98vw,960px)}
+ #stage{position:relative;width:min(98vw,960px,177.78dvh);touch-action:none}
  canvas{background:#14141d;border:2px solid #333;box-shadow:0 0 40px rgba(0,0,0,.9);width:100%;height:auto;display:block}
  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px;align-items:center}
  button,input,select{background:#22232e;color:#eee;border:1px solid #555;border-radius:6px;padding:7px 12px;font-size:14px}
@@ -24,15 +24,6 @@
  .mbtn.primary{background:#2c5f8a;border-color:#7fd4ff}
  .mbtn:disabled{opacity:.38;cursor:default}
  /* ---- ESC settings/info panel ---- */
- #loPanel{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;background:rgba(8,8,20,.93);color:#e8ecf8;padding:18px 10px;box-sizing:border-box}
- #loPanel h2{margin:4px 0 2px;font-size:22px}
- .loSec{margin:12px 0 6px;font-weight:700;color:#ffd23f}
- .loRow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:860px}
- .loLab{width:100%;text-align:center;color:#9fb4d8;font-size:13px;margin-top:6px}
- .loOpt{min-width:118px;max-width:170px;padding:9px 10px;border-radius:12px;border:2px solid #3a4360;background:#1b2138;color:#e8ecf8;cursor:pointer;font-size:14px;line-height:1.35}
- .loOpt small{display:block;color:#9fb4d8;font-size:12px;margin-top:2px}
- .loOpt.sel{border-color:#ffd23f;background:#2b3352;box-shadow:0 0 10px rgba(255,210,63,.45)}
- .loOpt.dis{opacity:.38;pointer-events:none}
  #escPanel{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;background:rgba(6,6,12,.92);overflow-y:auto;padding:18px 12px}
  #escPanel.open{display:flex}
  #escPanel h2{margin:2px 0 4px;font-size:19px}
@@ -47,7 +38,7 @@
  .tbtn{pointer-events:auto;width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(20,20,32,.55);color:#fff;font-size:20px;font-weight:bold;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none;backdrop-filter:blur(2px)}
  .tbtn:active,.tbtn.held{background:rgba(127,212,255,.55)}
  .tbtn small{font-size:12px}
- body[data-device="ipad"] .tbtn{width:76px;height:76px;font-size:24px}
+ body[data-device="ipad"] .tbtn{width:96px;height:96px;font-size:24px}
  #joy{position:absolute;left:16px;bottom:16px;width:126px;height:126px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,20,32,.42);pointer-events:auto;touch-action:none;z-index:6}
  #joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.32);border:2px solid rgba(255,255,255,.55);pointer-events:none}
  body[data-device="ipad"] #joy{width:158px;height:158px}
@@ -56,20 +47,31 @@
  .tcl.right4 .tbtn{position:absolute}
  .tbtn.big{width:86px;height:86px}
  .tbtn[data-k="a"]{right:0;bottom:0}
- .tbtn[data-k="s"]{right:102px;bottom:8px}
+ .tbtn[data-k="s"]{right:105px;bottom:8px}
  .tbtn[data-k="v"]{right:90px;bottom:88px}
- .tbtn[data-k="g"]{right:8px;bottom:104px}
+ .tbtn[data-k="g"]{right:8px;bottom:110px}
  .tbtn.gold{border-color:rgba(255,210,63,.9);background:rgba(80,60,10,.5)}
  .tbtn svg{width:58%;height:58%;fill:#fff;pointer-events:none}
  .tbtn.gold svg{fill:#ffd23f}
  body[data-device="ipad"] .tbtn.big{width:110px;height:110px}
- body[data-device="ipad"] .tcl.right4{width:262px;height:238px}
- body[data-device="ipad"] .tbtn[data-k="s"]{right:126px}
- body[data-device="ipad"] .tbtn[data-k="v"]{right:110px;bottom:108px}
- body[data-device="ipad"] .tbtn[data-k="g"]{bottom:130px}
- body[data-device="phone"] .tbtn{width:68px;height:68px;font-size:20px}
+ body[data-device="ipad"] .tbtn[data-k="g"]{width:100px;height:100px}
+ body[data-device="ipad"] .tcl.right4{width:262px;height:248px}
+ body[data-device="ipad"] .tbtn[data-k="s"]{right:138px;bottom:18px}
+ body[data-device="ipad"] .tbtn[data-k="v"]{right:152px;bottom:142px}
+ body[data-device="ipad"] .tbtn[data-k="g"]{right:23px;bottom:133px}
+ body[data-device="phone"] .tbtn{width:84px;height:84px;font-size:20px}
  body[data-device="phone"] .tbtn.big{width:96px;height:96px}
- body[data-device="phone"] .tcl.right4{width:238px;height:214px}
+ body[data-device="phone"] .tbtn[data-k="g"]{width:88px;height:88px;right:20px;bottom:116px}
+ body[data-device="phone"] .tbtn[data-k="s"]{right:120px;bottom:16px}
+ body[data-device="phone"] .tbtn[data-k="v"]{right:132px;bottom:124px}
+ body[data-device="phone"] .tcl.right4{width:250px;height:224px}
+ .tbtn.chg1{border-color:#ffbe3c;box-shadow:0 0 12px 3px rgba(255,190,60,.75)}
+ .tbtn.chg2{border-color:#ffa028;box-shadow:0 0 20px 6px rgba(255,160,40,.9);animation:chgPulse .5s ease-in-out infinite alternate}
+ .tbtn.chg3{border-color:#ff7828;box-shadow:0 0 30px 10px rgba(255,120,30,1);animation:chgPulse .26s ease-in-out infinite alternate}
+ @keyframes chgPulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+ #rotHint{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,8,16,.9);color:#ffe9a8;text-align:center;pointer-events:auto}
+ #rotHint .rotIco{width:76px;height:76px;animation:rotAnim 1.7s ease-in-out infinite}
+ @keyframes rotAnim{0%,30%{transform:rotate(0deg)}65%,100%{transform:rotate(90deg)}}
  @media (orientation:portrait){ body[data-device="phone"] h1{font-size:15px} }
 </style>
 </head>
@@ -88,23 +90,8 @@
   <button class="mbtn" id="btnWatchInvite">👀 複製觀戰連結</button>
   <button class="mbtn" id="btnLocal2">▶▶ 本地雙人對戰</button>
   <button class="mbtn" id="btnChar" style="display:none">🔄 換角色：騎士</button>
-  <div id="roleInfo" class="sub" style="display:none"></div>
-  <button class="mbtn" id="btnLoadout" style="display:none">🎛️ 配裝（技能＋符文）</button>
   <button class="mbtn primary" id="btnStart" style="display:none">🚀 開始對戰（Host）</button>
   <div class="sub">朋友開連結就自動入房 ・ ESC = 設定／玩法</div>
- </div>
- <div id="loPanel">
-  <h2>🎛️ 配裝 <span id="loTimer"></span></h2>
-  <div id="loStatus" class="sub"></div>
-  <div class="loSec">⚔️ 技能（每槽 3 揀 1）</div>
-  <div id="loSkills"></div>
-  <div class="loSec">🔮 符文（基石定主系；小符文 = 主系 2 + 副系 1）</div>
-  <div id="loKeys"></div>
-  <div id="loMinors"></div>
-  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
-   <button class="mbtn" id="btnLoDefault">⭐ 用預設配裝</button>
-   <button class="mbtn primary" id="btnLoClose">✔ 完成</button>
-  </div>
  </div>
  <div id="escPanel">
   <h2>⚙️ 設定 ／ 玩法</h2>
@@ -120,6 +107,7 @@
   <label style="font-size:14px;color:#ccc"><input type="checkbox" id="aiFill"> 🤖 AI補位（預設關 — 唔開就全真人）</label>
   <button class="mbtn" id="btnFull" style="width:min(60%,220px)">⛶ 全螢幕</button>
   <button class="mbtn" id="btnMusic" style="width:min(60%,220px)">🎵 音樂：開</button>
+  <button class="mbtn" id="btnVib" style="width:min(60%,220px)">📳 震動：開</button>
   <div class="info" id="infoText">
  <b>玩法同大亂鬥最唔同：</b>冇擊退、冇吹飛落台，場地有牆圍住。打中只會扣血＋短硬直＋頓幀，打到 <b>HP=0 先輸</b>，最後生存者贏；99秒到計時就最高HP贏。<br>
  <b>⌨️ 電腦鍵盤</b> — P1：WASD移動/跳（S=蹲）・J拳・U腳・K特殊・I招式2・O必殺・L格擋・E閃避 ｜ P2：方向鍵（↓=蹲）・<b>.</b>拳・<b>1</b>腳・<b>/</b>特殊・<b>2</b>招式2・<b>3</b>必殺・<b>,</b>格擋・<b>4</b>閃避<br>
@@ -128,16 +116,16 @@
  <b>🧠 博弈（猜包剪揼）</b> — 格擋克攻擊・投技/掃腿克格擋・閃避克投技・攻擊克閃避：估中對手下一步先贏，唔係鬥數值大<br>
  <b>🦘 平台機動</b> — 企喺台上面㩒 ↓+跳、或者㩒實 ↓ 一陣 = 穿台落返下面；空中㩒 ↓+攻擊 = 俯衝斬（高速劈落嚟打下面嘅人）<br>  <b>🌋 地形崩壞</b> — 每回合最後30秒警告、25秒兩邊地板塌下，跌落個坑 = 即死，唔好企邊邊！<br>
  <b>🏆 回合制</b> — 先贏2個回合先贏成場；場上道具（喺台上面出）：❤️回血・💙回氣・🔥爆氣（15秒攻+35%速+20%）・🛡️護盾（擋一次）・⚡加速（10秒速+30%）・💣爆彈（執到即炸附近敵人）<br>
- <b>📱 手機觸控</b> — 左邊一個蘑菇頭搖桿（8方向：推上=跳、推斜=側跳、㩒實下=穿台），右邊得4個圖示大掣：⚔️劍掣（點㩒=輕攻擊、㩒實=蓄力重擊、推搖桿+劍=突進/掃腿/俯衝）、✴️特殊（地面=投射物、空中=招式2）、⭐金色=必殺、🌀身法（點㩒=閃避、㩒實=格擋、雙擊搖桿方向都得）<br>
+ <b>📱 手機觸控</b> — 左邊蘑菇頭搖桿（8方向：推上=跳、推斜=側跳、㩒實下=穿台），右邊4個圖示大掣：⚔️劍（點㩒=輕攻擊、㩒實=蓄力儲氣斬、推搖桿+劍=方向招）、✴️特殊（點㩒=投射物、推方向+特殊=方向必殺、㩒實=招式2、推下+㩒實=技能3、空中點㩒=招式2）、⭐必殺（一㩒=必殺、蓄力中㩒=抓投；劍+身法同時㩒都係抓投）、🌀身法（點㩒=閃避、㩒實=格擋）<br>
  <b>📟 iPad觸控</b> — 同手機但按鈕自動放大，方便㩒；接埋藍牙鍵盤/手掣都照用得<br>
  <b>🎮 手掣（Xbox/PS）</b> — 插上手掣自動啟用：左搖桿/十字鍵移動、A跳、X攻擊、Y特殊、B格擋（P1用1號手掣、P2用2號手掣）<br>
  打中人儲氣，氣滿100撳特殊變<b>絕招</b>。裝置會按螢幕闊度＋有冇觸控<b>自動偵測</b>，亦可喺上面手動切換。<br>
- <b>4個角色各有特殊技（K掣投射物）：</b>🔵騎士 飛劍（滿氣三連劍）｜🟣刺客 飛鏢＋後躍（可三段跳）｜🟢法師 波動拳｜🔴蛮獸 擲石（拋物線、硬皮減傷）。<br>
+ <b>4個角色各有特殊技（K掣投射物）：</b>🔵騎士 飛劍｜🟣刺客 手裏劍×3｜🟢法師 暗影波動（命中減速）｜🔴蠻獸 劍氣。<br>
  <b>線上：</b>Host開房出4位房號 → 朋友開同一頁面入房號入房（2-4人，未滿由AI補位，朋友入嚟即刻頂替AI）。外網朋友：用「☁️ 雲端開房／入房」（PeerJS 免費公共雲端，唔使開server）。「🎮 權威Server」模式：server 自己計晒移動/攻擊/血量（用你俾嗰套房間+seat+20Hz架構），client 只傳輸入，改唔到血同位置，防作弊；開法：node server-authoritative.js，再開 http://localhost:8080。預設全真人：冇真人入房唔會開局，AI補位要自己開個剔先有。
 </div>
   <button class="mbtn primary" id="btnEscClose" style="width:min(60%,220px)">返去（ESC）</button>
  </div>
- <div id="rotHint" style="display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:35;background:rgba(10,10,24,.72);color:#ffe9a8;border:1px solid rgba(255,214,107,.5);border-radius:999px;padding:5px 14px;font:600 13px system-ui;pointer-events:none">📱 打橫部手機玩會更順手（畫面更大、掣更就手）</div>
+ <div id="rotHint"><svg class="rotIco" viewBox="0 0 24 24" fill="none" stroke="#ffe9a8" stroke-width="1.7"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M10.5 18.6h3" stroke-linecap="round"/><path d="M20.2 4.4a8.6 8.6 0 0 1 1.3 5" stroke-linecap="round"/><path d="M21.9 5.2v4.2h-4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div style="font:700 22px system-ui">請打橫部機玩</div><div style="font:500 13px system-ui;opacity:.75">橫屏先㩒到掣</div></div>
 <div id="touch">
   <div id="joy"><div id="joyKnob"></div></div>
   <div class="tcl right4">
@@ -172,6 +160,7 @@ const SPAWN=[200,650,1150,1600];
 function mkPlayer(i){ const c=CHARS[i]; return {i,char:i,x:SPAWN[i],y:FLOOR-46,w:34,h:46,vx:0,vy:0,face:i<2?1:-1,hp:c.hp,maxhp:c.hp,mp:0,alive:true,onGround:false,jumps:c.jumps,stun:0,atkCd:0,atkT:0,combo:0,comboT:0,block:0,dodge:0,hitFlash:0,dropT:0,ai:(i>0),human:false,kind:'human',ultReady:false}; }
 let players=[],projs=[],parts=[],state="menu",winner=-1,timer=99*60,hitstop=0,shake=0,frame=0,localHumans=1;
 let zoomT=0,zoomZ=1,zoomFx=0,zoomFy=0;
+let camViewX=0, camViewW=960, camViewY=0, camViewS=1; // current camera view (set by draw() every frame)
 function punchZoom(z,wx,wy,t){ zoomZ=Math.max(zoomZ===1?0:zoomZ,z); zoomFx=wx; zoomFy=wy; zoomT=Math.max(zoomT,t); }
 let mode="offline"; // offline | host | guest
 let mySlot=0, remoteInputs={}; // host: slot->input ; guest: my input sent
@@ -205,7 +194,7 @@ function detectDevice(){
  document.body.dataset.device=eff;
  const names={desktop:"⌨️ 電腦（鍵盤）",phone:"📱 手機（觸控）",ipad:"📟 iPad／平板（觸控）"};
  const gp=gamepadCount();
- const rh=document.getElementById("rotHint"); if(rh) rh.style.display=(touch&&(window.innerHeight||0)>(window.innerWidth||0)&&(window.innerWidth||999)<900)?"block":"none";
+ const rh=document.getElementById("rotHint"); if(rh) rh.style.display=(touch&&(window.innerHeight||0)>(window.innerWidth||0)&&(window.innerWidth||999)<900)?"flex":"none";
  document.getElementById("devBadge").textContent="偵測到："+(names[dev]||dev)+(gp?(" ＋ 🎮 手掣 x"+gp):"")+(controlMode!=="auto"?("｜手動模式："+controlMode):"");
 }
 function gamepadCount(){ try{ return Array.from(navigator.getGamepads?navigator.getGamepads():[]).filter(Boolean).length; }catch(e){ return 0; } }
@@ -224,39 +213,112 @@ function padInput(slot){
  return inp;
 }
 function mergeInp(dst,src){ for(const k of ["l","r","j","a","s","b","h","d","t","g","v"])if(src[k])dst[k]=1; return dst; }
-// touch controls (phone-first): LEFT virtual joystick (8-way) + RIGHT 4 icon buttons.
-// attack: tap = light, HOLD = charge heavy. dodge button: tap = dodge roll, HOLD = block.
-// special button: on the ground = special projectile, in the air = move 2.
+// touch controls (phone-first): LEFT virtual joystick (8-way angle sectors + hysteresis + snapshot latch) + RIGHT 4 icon buttons.
+// sword: tap = light attack, HOLD 300ms = charge heavy (h) with glow feedback on the button itself.
+// burst: tap = special (projectile / directional signature via joystick flags), HOLD 250ms = move 2 (t); air tap = move 2.
+//   down + burst held = d+t = skill 3 (server reads the flags, exactly like keyboard K / I).
+// star: signature; while charging (h active) = grab pulse. swirl: tap = dodge, HOLD 260ms = block. sword+swirl within 80ms = grab.
+// ---------- vibration feedback (toggle in settings: localStorage "acVib") ----------
+let lastBuzzAt=0;
+function buzz(p){ try{ if(localStorage.getItem("acVib")==="0")return; }catch(e){} const now=performance.now(); if(now-lastBuzzAt<90)return; lastBuzzAt=now; try{ if(navigator.vibrate)navigator.vibrate(p); }catch(e){} }
+function buzzForDmg(d,ko){ if(ko||d>=18)buzz([35,40,35]); else if(d>=10)buzz(30); else if(d>0)buzz(12); }
 const joyEl=document.getElementById("joy"), joyKnob=document.getElementById("joyKnob");
 let joyPid=null;
+/*JOYCORE-BEGIN*/
+let joySector=null; // 0..7 => E,SE,S,SW,W,NW,N,NE (screen coords, y down) ; null = neutral
+let joyLive={l:0,r:0,j:0,d:0};
+let joySnapF=null, joySnapT=-1e9;
+let joyLatchF=null, joyLatchUntil=0;
+const JOY_SECTOR_FLAGS=[{r:1},{r:1,d:1},{d:1},{l:1,d:1},{l:1},{l:1,j:1},{j:1},{r:1,j:1}];
+const JOY_SECTOR_CENTERS=[0,45,90,135,180,-135,-90,-45];
+function joyAngDiff(a,b){ return Math.abs(((a-b+540)%360)-180); }
+function joyDirSync(now){
+ const lat=(joyLatchF&&now<=joyLatchUntil)?joyLatchF:null;
+ touchState.l=(joyLive.l||(lat&&lat.l))?1:0;
+ touchState.r=(joyLive.r||(lat&&lat.r))?1:0;
+ touchState.j=(joyLive.j||(lat&&lat.j))?1:0;
+ touchState.d=(joyLive.d||(lat&&lat.d))?1:0;
+}
+function joyDirSet(dx,dy,now){
+ const len=Math.hypot(dx,dy);
+ if(len<12){ joySector=null; joyLive={l:0,r:0,j:0,d:0}; joyDirSync(now); return; }
+ const a=Math.atan2(dy,dx)*180/Math.PI;
+ let idx=((Math.round(a/45)%8)+8)%8;
+ if(joySector!==null&&idx!==joySector&&joyAngDiff(a,JOY_SECTOR_CENTERS[idx])>16.5)idx=joySector; // hysteresis: switch only when the push is 6 deg inside the new sector
+ joySector=idx;
+ const f=JOY_SECTOR_FLAGS[idx];
+ const out={l:f.l||0,r:f.r||0,j:f.j||0,d:f.d||0};
+ if(out.j&&len<27)out.j=0; // jump needs a firm push: near-horizontal pushes never jump by accident
+ joyLive=out;
+ joySnapF=Object.assign({},out); joySnapT=now;
+ joyDirSync(now);
+}
+function joyDirRelease(now){
+ joySector=null; joyLive={l:0,r:0,j:0,d:0}; joyLatchF=null; joyLatchUntil=0;
+ joyDirSync(now);
+}
+function joyDirLatch(now){
+ if(!joySnapF)return;
+ const win=joySnapF.d?180:200;
+ if(now-joySnapT<=win){ joyLatchF=Object.assign({},joySnapF); joyLatchUntil=now+130; joyDirSync(now); setTimeout(()=>joyDirSync(performance.now()),150); }
+}
+/*JOYCORE-END*/
 if(joyEl&&joyKnob&&joyEl.addEventListener){
-function joySet(e){ const r=joyEl.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; let dx=e.clientX-cx, dy=e.clientY-cy; const max=r.width/2-4, d=Math.hypot(dx,dy); if(d>max){ dx*=max/d; dy*=max/d; } joyKnob.style.transform="translate("+dx+"px,"+dy+"px)"; const T=r.width*0.17; touchState.l=dx<-T?1:0; touchState.r=dx>T?1:0; touchState.j=dy<-T?1:0; touchState.d=dy>T?1:0; }
+function joySet(e){ const r=joyEl.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; let dx=e.clientX-cx, dy=e.clientY-cy; const max=r.width/2-4, d=Math.hypot(dx,dy); if(d>max){ dx*=max/d; dy*=max/d; } joyKnob.style.transform="translate("+dx+"px,"+dy+"px)"; joyDirSet(dx,dy,performance.now()); }
 joyEl.addEventListener("pointerdown",e=>{ e.preventDefault(); ac(); joyPid=e.pointerId; try{joyEl.setPointerCapture(joyPid);}catch(err){} joySet(e); });
 joyEl.addEventListener("pointermove",e=>{ if(e.pointerId===joyPid)joySet(e); });
-const joyOff=e=>{ if(e.pointerId!==joyPid)return; joyPid=null; joyKnob.style.transform=""; touchState.l=touchState.r=touchState.j=touchState.d=0; };
+const joyOff=e=>{ if(e.pointerId!==joyPid)return; joyPid=null; joyKnob.style.transform=""; joyDirRelease(performance.now()); };
 joyEl.addEventListener("pointerup",joyOff); joyEl.addEventListener("pointercancel",joyOff); joyEl.addEventListener("lostpointercapture",joyOff); }
-let aBtnDown=false;
+/*BTNHANDLERS-BEGIN*/
+let aBtnDown=false, aDownAt=0, hActive=false, hChgTimer=null, hChgLvl=0;
+let vHeld=false, vDownAt=0, vGrabbed=false, vNoBlock=false, grabUsed=false;
+function myCg(){ const mp=players[mySlot]||players.find(p=>p.i===mySlot); return (mp&&typeof mp.cg==="number")?mp.cg:null; }
+function hChgSync(btn){
+ let lvl=0;
+ if(hActive){ const cg=myCg();
+  if(cg!==null&&cg>0)lvl=cg>=0.95?3:cg>=0.55?2:1;
+  else { const el=performance.now()-aDownAt; lvl=el>=1000?3:el>=550?2:el>=200?1:0; } }
+ if(lvl>hChgLvl)buzz(10);
+ hChgLvl=lvl;
+ btn.classList.toggle("chg1",lvl===1); btn.classList.toggle("chg2",lvl===2); btn.classList.toggle("chg3",lvl===3);
+}
+function grabPulse(){ touchState.a=1; touchState.h=1; setTimeout(()=>{ if(!aBtnDown)touchState.a=0; if(!hActive)touchState.h=0; },100); }
 document.querySelectorAll(".tbtn").forEach(btn=>{
- const k=btn.dataset.k; let holdTimer=null;
+ const k=btn.dataset.k; let holdTimer=null, sMode="";
  const on=e=>{ e.preventDefault(); ac(); btn.classList.add("held"); try{btn.setPointerCapture(e.pointerId);}catch(err){}
-   if(k==="a"){ aBtnDown=true; touchState.a=1; holdTimer=setTimeout(()=>{ if(btn.classList.contains("held")){ touchState.a=0; touchState.h=1; } },230); }
-   else if(k==="v"){ touchState.v=1; holdTimer=setTimeout(()=>{ if(btn.classList.contains("held"))touchState.b=1; },240); }
-   else if(k==="s"){ const now=performance.now(), dbl=(now-(btn._lastTap||0)<300); btn._lastTap=now;
-     const me=players[mySlot]; const air=me&&((me.og!==undefined?me.og:(me.onGround?1:0))===0);
-     btn.dataset.act= touchState.d? "t" : (air||dbl)? "t" : "s"; // joystick-down + burst = skill 3; airborne or double-tap = move 2; plain tap = special (QA S2)
-     touchState[btn.dataset.act]=1; }
-   else if(k==="g"){ if(touchState.h){ touchState.a=1; setTimeout(()=>{ if(!aBtnDown)touchState.a=0; },100); } else touchState.g=1; } // while charging, star = throw (a+h together); plain star = signature
+   const now=performance.now();
+   if(k==="a"||k==="s"||k==="g")joyDirLatch(now);
+   if(k==="a"){ aBtnDown=true; aDownAt=now; touchState.a=1;
+     if(vHeld&&!vGrabbed&&!grabUsed&&(now-vDownAt)<=80){ vGrabbed=true; vNoBlock=true; touchState.v=0; grabUsed=true; grabPulse(); } // swirl-then-sword within 80ms = grab, no dodge
+     holdTimer=setTimeout(()=>{ if(aBtnDown){ touchState.a=0; touchState.h=1; hActive=true; hChgLvl=0; hChgSync(btn); hChgTimer=setInterval(()=>hChgSync(btn),90); } },300);
+   }
+   else if(k==="s"){ const me=players[mySlot]; const air=me&&((me.og!==undefined?me.og:(me.onGround?1:0))===0);
+     if(air){ sMode="t"; touchState.t=1; }
+     else { sMode="s"; touchState.s=1; holdTimer=setTimeout(()=>{ if(sMode==="s"){ touchState.s=0; touchState.t=1; sMode="t"; } },250); }
+   }
+   else if(k==="g"){ if(hActive)grabPulse(); else touchState.g=1; }
+   else if(k==="v"){ vHeld=true; vDownAt=now; vGrabbed=false; vNoBlock=false;
+     if(aBtnDown&&!grabUsed&&(now-aDownAt)<=80){ vGrabbed=true; grabUsed=true; grabPulse(); } // sword-then-swirl within 80ms = grab, no dodge
+     else { touchState.v=1; holdTimer=setTimeout(()=>{ if(vHeld&&!vNoBlock)touchState.b=1; },260); } }
    else touchState[k]=1; };
  const off=e=>{ btn.classList.remove("held"); if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; }
-   if(k==="a"){ aBtnDown=false; touchState.a=0; touchState.h=0; } else if(k==="v"){ touchState.v=0; touchState.b=0; }
-   else if(k==="s"){ touchState[btn.dataset.act||"s"]=0; } else touchState[k]=0; };
+   if(k==="a"){ aBtnDown=false; touchState.a=0; if(hActive){ touchState.h=0; hActive=false; } if(hChgTimer){ clearInterval(hChgTimer); hChgTimer=null; } hChgLvl=0; btn.classList.remove("chg1","chg2","chg3"); grabUsed=false; }
+   else if(k==="s"){ if(sMode==="s")touchState.s=0; if(sMode==="t")touchState.t=0; sMode=""; }
+   else if(k==="g"){ touchState.g=0; }
+   else if(k==="v"){ vHeld=false; vGrabbed=false; vNoBlock=false; touchState.v=0; touchState.b=0; grabUsed=false; }
+   else touchState[k]=0; };
  btn.addEventListener("pointerdown",on);
  btn.addEventListener("pointerup",off);
  btn.addEventListener("pointercancel",off);
  btn.addEventListener("lostpointercapture",off);
  btn.addEventListener("contextmenu",e=>e.preventDefault());
 });
+/*BTNHANDLERS-END*/
 document.querySelectorAll(".cmBtn").forEach(b=>{ b.onclick=()=>{ controlMode=b.dataset.cm; document.querySelectorAll(".cmBtn").forEach(x=>x.classList.toggle("on",x===b)); detectDevice(); }; });
+const vibBtnEl=document.getElementById("btnVib");
+function syncVibBtn(){ let off=false; try{ off=localStorage.getItem("acVib")==="0"; }catch(e){} if(vibBtnEl)vibBtnEl.textContent=off?"📳 震動：關":"📳 震動：開"; }
+if(vibBtnEl)vibBtnEl.onclick=()=>{ try{ localStorage.setItem("acVib",localStorage.getItem("acVib")==="0"?"1":"0"); }catch(e){} syncVibBtn(); };
+syncVibBtn();
 document.getElementById("btnMusic").onclick=e=>{ bgmOn=!bgmOn; e.target.textContent=bgmOn?"🎵 音樂：開":"🎵 音樂：關"; if(!bgmOn&&bgmTimer){ clearInterval(bgmTimer); bgmTimer=null; } if(bgmOn)bgmStart(); };
 document.getElementById("btnFull").onclick=()=>{ const st=document.getElementById("stage"); if(document.fullscreenElement)document.exitFullscreen(); else if(st.requestFullscreen)st.requestFullscreen(); };
 addEventListener("resize",detectDevice);
@@ -294,7 +356,7 @@ function hurt(att,def,dmg,opts){
  let d=dmg; if(def.block>0&&!opts.unblock){ d=Math.round(d*0.2); SFX.block(); def.mp=Math.min(100,def.mp+4); }
  else SFX.hit();
  if(CHARS[def.char].armor)d=Math.round(d*(1-CHARS[def.char].armor));
- def.hp-=d; def.hitFlash=6; def.atkT=0; def.flinchT=Math.min(11,5+d*0.35); def.flinchDir=-def.face; if(!opts.noStun)def.stun=Math.max(def.stun,opts.stun||10);
+ def.hp-=d; if(att.i===0||def.i===0)buzzForDmg(d,def.hp<=0); def.hitFlash=6; def.atkT=0; def.flinchT=Math.min(11,5+d*0.35); def.flinchDir=-def.face; if(!opts.noStun)def.stun=Math.max(def.stun,opts.stun||10);
  // *** NO KNOCKBACK: position is NOT pushed by hits. Only tiny separation handled in physics. ***
  att.mp=Math.min(100,att.mp+(opts.mpGain||8)); att.combo++; att.comboT=50;
  hitstop=Math.max(hitstop,opts.hitstop||4); shake=Math.max(shake,2);
@@ -429,7 +491,7 @@ loadSpr(1,ASSET_DATA.shadow,ASSET_DATA.shadow_atk,-1,{dash:ASSET_DATA.shadow_das
 loadSpr(2,ASSET_DATA.archer,null,1);
 loadSpr(3,ASSET_DATA.brute,null,1);
 const ITEM_IMG={}; for(const k of ["heal","chi","atk","shield"]){ const im=new Image(); im.onload=()=>{ ITEM_IMG[k]=preRender(im,26)||im; }; im.src=ASSET_DATA["item_"+k]; ITEM_IMG[k]=im; }
-let srvItems=[], srvMeteors=[], srvZones=[], fxTexts=[], fxRings=[], lastHpMap={}, lastMpMap={}, lastDrMap={}, introT=0, srvWins={}, srvRound=1, srvKo=null, callout=null;
+let srvItems=[], fxTexts=[], fxRings=[], lastHpMap={}, lastMpMap={}, lastDrMap={}, introT=0, srvWins={}, srvRound=1, srvKo=null, callout=null;
 function spawnDmgFx(p,d){ p.flinchT=Math.min(11,5+d*0.35); p.flinchDir=-p.face; fxTexts.push({x:p.x+p.w/2,y:p.y-8,txt:"-"+d,t:42,col:d>=10?"#ff9a3c":"#ffd23f"}); const n=Math.min(20,5+Math.round(d*0.8)), sp2=d>=10?7:5; for(let i=0;i<n;i++)parts.push({x:p.x+p.w/2,y:p.y+p.h/2,vx:(Math.random()-0.5)*sp2,vy:-Math.random()*4-1,life:16+Math.random()*10,col:d>=10?"#fff3d6":"#ffe9a8"}); if(fxTexts.length>40)fxTexts.shift(); }
 let bgCvs=null, flameCvs=null;
 function buildBg(){ const c=document.createElement("canvas"); c.width=W; c.height=540; const b=c.getContext("2d");
@@ -461,7 +523,7 @@ function drawFloor(){ // the arena floor: solid early, cracks near the end, oute
    ctx.fillStyle="#7a7aa5"; ctx.fillRect(x0,FLOOR,x1-x0,3); ctx.fillStyle="rgba(255,210,63,.35)"; ctx.fillRect(x0,FLOOR,x1-x0,1);
    if(warn&&outer){ const bl=Math.sin(frame/4)>0; ctx.strokeStyle=bl?"rgba(255,70,50,.95)":"rgba(255,70,50,.4)"; ctx.lineWidth=2.4; ctx.beginPath(); let cxp=x0+22; ctx.moveTo(cxp,FLOOR+2); for(let s=0;s<5;s++){ cxp+=(x1-x0-44)/5; ctx.lineTo(cxp,FLOOR+8+((s%2)*16)); } ctx.stroke(); }
  }
- if(state==="fight"&&timer<=30*60){ ctx.fillStyle=(collapsed||Math.sin(frame/4)>0)?"#ff5340":"#ffd23f"; ctx.font="bold 21px sans-serif"; ctx.textAlign="center"; ctx.fillText(collapsed?"🔥 地形已崩壞！唔好企邊邊！":"⚠️ 地形即將崩壞！",camX+cv.width/2,86); ctx.textAlign="left"; }
+ if(state==="fight"&&timer<=30*60){ ctx.fillStyle=(collapsed||Math.sin(frame/4)>0)?"#ff5340":"#ffd23f"; ctx.font="bold 21px sans-serif"; ctx.textAlign="center"; ctx.fillText(collapsed?"🔥 地形已崩壞！唔好企邊邊！":"⚠️ 地形即將崩壞！",camViewX+camViewW/2,camViewY+86/camViewS); ctx.textAlign="left"; }
 }
 function drawProj(pr){ const ow=players.find(p=>p.i===pr.owner); const col=ow?CHARS[ow.char].col:"#7dffb0"; const dir=pr.d||1; ctx.save(); ctx.translate(pr.x,pr.y);
  if(pr.k==="sword"){ ctx.globalCompositeOperation="lighter"; ctx.fillStyle="rgba(120,200,255,.30)"; ctx.beginPath(); ctx.ellipse(0,0,21,7.5,0,0,7); ctx.fill(); ctx.globalCompositeOperation="source-over"; if(dir<0)ctx.scale(-1,1); ctx.fillStyle="#dff2ff"; ctx.beginPath(); ctx.moveTo(17,0); ctx.lineTo(2,-3.6); ctx.lineTo(-8,-1.7); ctx.lineTo(-8,1.7); ctx.lineTo(2,3.6); ctx.closePath(); ctx.fill(); ctx.fillStyle="#ffd23f"; ctx.fillRect(-11.5,-1.5,3.6,3); ctx.fillStyle="#8a5a2a"; ctx.fillRect(-16.5,-1.1,5,2.2); }
@@ -471,22 +533,30 @@ function drawProj(pr){ const ow=players.find(p=>p.i===pr.owner); const col=ow?CH
  else if(pr.k==="shuriken"){ ctx.globalCompositeOperation="lighter"; ctx.fillStyle="rgba(200,220,255,.22)"; ctx.beginPath(); ctx.arc(-9*dir,0,8,0,7); ctx.fill(); ctx.globalCompositeOperation="source-over"; ctx.rotate(pr.x*0.35); ctx.fillStyle="#e8ecf4"; ctx.beginPath(); for(let b=0;b<4;b++){ const a=b*Math.PI/2; ctx.moveTo(Math.cos(a)*11,Math.sin(a)*11); ctx.lineTo(Math.cos(a+0.5)*4,Math.sin(a+0.5)*4); ctx.lineTo(Math.cos(a+1.57)*11,Math.sin(a+1.57)*11); ctx.lineTo(Math.cos(a+2.1)*4,Math.sin(a+2.1)*4); } ctx.closePath(); ctx.fill(); ctx.fillStyle="#8fa3c8"; ctx.beginPath(); ctx.arc(0,0,2.6,0,7); ctx.fill(); }
  else if(pr.k==="shadow"){ ctx.globalCompositeOperation="lighter"; const R=pr.hv?19:16; const gr2=ctx.createRadialGradient(0,0,2,0,0,R+10); gr2.addColorStop(0,"rgba(216,180,254,.95)"); gr2.addColorStop(0.4,"rgba(124,58,237,.75)"); gr2.addColorStop(1,"rgba(40,5,80,0)"); ctx.fillStyle=gr2; ctx.beginPath(); ctx.arc(0,0,R+10,0,7); ctx.fill(); ctx.globalCompositeOperation="source-over"; ctx.fillStyle="#2a0a4a"; ctx.beginPath(); ctx.arc(0,0,R*0.55,0,7); ctx.fill(); if(Math.random()<0.45)parts.push({x:pr.x+(Math.random()-0.5)*24,y:pr.y+(Math.random()-0.5)*24,vx:(Math.random()-0.5)*0.7,vy:-0.4-Math.random()*0.6,life:20,col:"#8b46ff"}); }
  else if(pr.k==="rock"){ ctx.rotate(pr.x*0.045); ctx.fillStyle="#8d8578"; ctx.beginPath(); ctx.arc(0,0,11,0,7); ctx.fill(); ctx.fillStyle="#6e675c"; ctx.beginPath(); ctx.arc(-3,-2,4.6,0,7); ctx.fill(); ctx.strokeStyle="rgba(0,0,0,.4)"; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(-8,4); ctx.lineTo(-1,1); ctx.lineTo(5,6); ctx.stroke(); }
- else if(pr.k==="spear"){ ctx.globalCompositeOperation="lighter"; ctx.fillStyle="rgba(255,240,180,.9)"; ctx.beginPath(); ctx.moveTo(17*dir,0); ctx.lineTo(-13*dir,-3.4); ctx.lineTo(-8*dir,0); ctx.lineTo(-13*dir,3.4); ctx.closePath(); ctx.fill(); ctx.fillStyle="rgba(255,255,255,.95)"; ctx.beginPath(); ctx.arc(10*dir,0,3,0,7); ctx.fill(); }
- else if(pr.k==="kunai"){ ctx.rotate(pr.x*0.06); ctx.fillStyle="#cfd6e4"; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(-5,-3); ctx.lineTo(-2,0); ctx.lineTo(-5,3); ctx.closePath(); ctx.fill(); ctx.strokeStyle="#8a93a8"; ctx.stroke(); }
- else if(pr.k==="ice"){ ctx.globalCompositeOperation="lighter"; ctx.fillStyle="rgba(170,225,255,.92)"; ctx.beginPath(); ctx.moveTo(13*dir,0); ctx.lineTo(-4*dir,-5.5); ctx.lineTo(-9*dir,0); ctx.lineTo(-4*dir,5.5); ctx.closePath(); ctx.fill(); ctx.fillStyle="rgba(255,255,255,.9)"; ctx.beginPath(); ctx.arc(2*dir,0,2.6,0,7); ctx.fill(); }
- else if(pr.k==="holy"){ ctx.globalCompositeOperation="lighter"; const gr3=ctx.createRadialGradient(0,0,2,0,0,26); gr3.addColorStop(0,"rgba(255,255,235,.98)"); gr3.addColorStop(0.45,"rgba(255,214,90,.85)"); gr3.addColorStop(1,"rgba(255,170,30,0)"); ctx.fillStyle=gr3; ctx.beginPath(); ctx.ellipse(0,0,27,15,0,0,7); ctx.fill(); }
- else if(pr.k==="shock"){ ctx.globalCompositeOperation="lighter"; ctx.fillStyle="rgba(90,220,255,.32)"; ctx.beginPath(); ctx.ellipse(0,0,24,19,0,0,7); ctx.fill(); ctx.globalCompositeOperation="source-over"; ctx.fillStyle="#bff1ff"; ctx.beginPath(); ctx.ellipse(0,0,17,12,0,0,7); ctx.fill(); ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(3*dir,0,8,6,0,0,7); ctx.fill(); }
- else { const R=pr.hv?11:7; ctx.globalAlpha=0.35; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(-10*dir,0,R*0.75,0,7); ctx.fill(); ctx.globalAlpha=0.18; ctx.beginPath(); ctx.arc(-20*dir,0,R*0.5,0,7); ctx.fill();ctx.globalAlpha=1; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.fill(); ctx.fillStyle="rgba(255,255,255,.85)"; ctx.beginPath(); ctx.arc(0,0,R*0.4,0,7); ctx.fill(); }
+ else { const R=pr.hv?11:7; ctx.globalAlpha=0.35; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(-10*dir,0,R*0.75,0,7); ctx.fill(); ctx.globalAlpha=0.18; ctx.beginPath(); ctx.arc(-20*dir,0,R*0.5,0,7); ctx.fill(); ctx.globalAlpha=1; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.fill(); ctx.fillStyle="rgba(255,255,255,.85)"; ctx.beginPath(); ctx.arc(0,0,R*0.4,0,7); ctx.fill(); }
  ctx.restore(); }
+/*CAMCORE-BEGIN*/
+function camCalc(alive,cvW){
+ if(!alive||!alive.length)return {x:0,viewW:cvW||960};
+ let mn=Infinity,mx=-Infinity;
+ for(const p of alive){ if(p.x<mn)mn=p.x; const r=p.x+p.w; if(r>mx)mx=r; }
+ const viewW=Math.max(620,Math.min(910,(mx-mn)+240));
+ const x=Math.max(0,Math.min(2400-viewW,(mn+mx)/2-viewW/2));
+ return {x:x,viewW:viewW};
+}
+/*CAMCORE-END*/
 function draw(){ for(const p of players)if(p.flinchT>0)p.flinchT--;
  if(mode==="server")renderFromBuffer();
  ctx.clearRect(0,0,cv.width,cv.height);
- let camX=0;
- if(players.length){ let cx=0,n=0; for(const p of players)if(p.alive){cx+=p.x+p.w/2;n++;} if(n)camX=Math.max(0,Math.min(W-cv.width,cx/n-cv.width/2)); }
+ const aliveNow=players.filter(p=>p.alive);
+ const camNow=camCalc(aliveNow,cv.width);
+ camViewX=camNow.x; camViewW=camNow.viewW; camViewS=cv.width/camViewW;
+ const camVisH=cv.height/camViewS;
+ if(aliveNow.length){ let topMin=Infinity; for(const p of aliveNow)if(p.y<topMin)topMin=p.y; camViewY=Math.max(0,Math.min(540-camVisH,topMin-30)); } else camViewY=0;
  const shx=(Math.random()-0.5)*shake, shy=(Math.random()-0.5)*shake;
  ctx.save();
- if(zoomT>0){ zoomT--; const fx=Math.max(0,Math.min(cv.width,zoomFx-camX)), fy=Math.max(0,Math.min(cv.height,zoomFy)); ctx.translate(fx,fy); ctx.scale(zoomZ,zoomZ); ctx.translate(-fx,-fy); if(zoomT===0)zoomZ=1; else zoomZ+=(1-zoomZ)*0.10; }
- ctx.translate(-camX+shx,shy);
+ if(zoomT>0){ zoomT--; const fx=Math.max(0,Math.min(cv.width,(zoomFx-camViewX)*camViewS)), fy=Math.max(0,Math.min(cv.height,(zoomFy-camViewY)*camViewS)); ctx.translate(fx,fy); ctx.scale(zoomZ,zoomZ); ctx.translate(-fx,-fy); if(zoomT===0)zoomZ=1; else zoomZ+=(1-zoomZ)*0.10; }
+ ctx.translate(shx,shy); ctx.scale(camViewS,camViewS); ctx.translate(-camViewX,-camViewY);
  // Shadow-Citadel backdrop: pre-rendered once (moon, castle towers, stone floor, arena walls)
  if(!bgCvs){ try{ buildBg(); }catch(e){ bgCvs=false; } }
  if(bgCvs)ctx.drawImage(bgCvs,0,0); else { ctx.fillStyle="#23233c"; ctx.fillRect(0,0,W,540); }
@@ -496,15 +566,10 @@ function draw(){ for(const p of players)if(p.flinchT>0)p.flinchT--;
  { const APL=activePlats(); for(let pi=0;pi<APL.length;pi++){ const pl=APL[pi]; if(pl.y===FLOOR)continue; if(mode==="server"&&pi===srvPlatGone){ if(Math.random()<0.12)parts.push({x:pl.x+Math.random()*pl.w,y:pl.y+6,vx:(Math.random()-0.5)*1.5,vy:1+Math.random()*2,life:24,col:"#8d8578"}); continue; } ctx.fillStyle="#45456a"; ctx.fillRect(pl.x,pl.y,pl.w,pl.h||16); ctx.fillStyle="rgba(0,0,0,.25)"; for(let bx=pl.x+44;bx<pl.x+pl.w-6;bx+=46)ctx.fillRect(bx,pl.y+4,2,(pl.h||16)-4); ctx.fillStyle="#7a7aa5"; ctx.fillRect(pl.x,pl.y,pl.w,4); if(mode==="server"&&pi===srvPlatWarn){ const bl=Math.sin(frame/4)>0; ctx.strokeStyle=bl?"rgba(255,70,50,.95)":"rgba(255,70,50,.4)"; ctx.lineWidth=2; ctx.beginPath(); let cxp=pl.x+20; ctx.moveTo(cxp,pl.y+1); for(let s=0;s<5;s++){ cxp+=pl.w/5.5; ctx.lineTo(cxp,pl.y+((s%2)?2:13)); } ctx.stroke(); } ctx.fillStyle="rgba(255,210,63,.4)"; ctx.fillRect(pl.x,pl.y,pl.w,1); } }
  // projectiles
  for(const pr of projs)drawProj(pr);
- // rune/skill telegraphs: falling meteors (target ring + fireball) and mage fire walls
- for(const mt of srvMeteors){ ctx.save(); ctx.strokeStyle="rgba(255,120,40,.75)"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(mt.x,mt.y,26+4*Math.sin(frame/3),0,7); ctx.stroke(); ctx.fillStyle="rgba(255,80,20,.25)"; ctx.beginPath(); ctx.arc(mt.x,mt.y,26,0,7); ctx.fill();
-   const fy=Math.max(40,mt.y-330+frame*7%330); ctx.fillStyle="#ff7a2a"; ctx.beginPath(); ctx.arc(mt.x,fy,11,0,7); ctx.fill(); ctx.fillStyle="#ffd23e"; ctx.beginPath(); ctx.arc(mt.x,fy,6,0,7); ctx.fill(); ctx.restore(); }
- for(const zn of srvZones){ ctx.save(); for(let fi=0;fi<5;fi++){ const fh=44+16*Math.sin(frame/4+fi*1.7+zn.x); ctx.fillStyle=fi%2?"rgba(255,110,20,.55)":"rgba(255,180,40,.5)"; ctx.beginPath(); ctx.ellipse(zn.x-26+fi*13,zn.y-fh/2,8,fh/2,0,0,7); ctx.fill(); } ctx.restore(); }
  // items (server mode)
  for(const it of srvItems){ const im=ITEM_IMG[it.k]; const bob=Math.sin(frame/9+it.x)*3; ctx.fillStyle="rgba(255,210,63,.25)"; ctx.beginPath(); ctx.arc(it.x+13,it.y+13+bob,17,0,7); ctx.fill(); if(im&&(im.tagName==="CANVAS"||(im.complete&&im.naturalWidth)))ctx.drawImage(im,it.x,it.y+bob,26,26); else { ctx.font="19px sans-serif"; ctx.fillText({heal:"❤️",chi:"🔵",atk:"🔥",shield:"🛡️",haste:"⚡",bomb:"💣"}[it.k]||"❓",it.x+3,it.y+22+bob); } }
  // players
- for(const p of players){ if(!p.alive)continue; if(p.iv&&p.i!==mySlot)continue; // 影分身 invisibility: only the owner sees their own ghost
-   const c=CHARS[p.char]; if(p.iv)ctx.globalAlpha=0.35;
+ for(const p of players){ if(!p.alive)continue; const c=CHARS[p.char];
    if(p.cg>0){ const r=24+p.cg*20, pu=0.55+0.3*Math.sin(frame/2.2); ctx.save(); ctx.globalCompositeOperation="lighter"; ctx.strokeStyle="rgba(255,190,60,"+pu+")"; ctx.lineWidth=2.5+p.cg*2.5; ctx.beginPath(); ctx.arc(p.x+p.w/2,p.y+p.h/2,r,0,7); ctx.stroke(); ctx.fillStyle="rgba(255,170,40,"+(0.10+p.cg*0.13)+")"; ctx.beginPath(); ctx.arc(p.x+p.w/2,p.y+p.h/2,r,0,7); ctx.fill(); ctx.restore();
      for(let i=0;i<2;i++){ const an=Math.random()*6.28, rr=36+p.cg*16; parts.push({x:p.x+p.w/2+Math.cos(an)*rr, y:p.y+p.h/2+Math.sin(an)*rr*0.8, vx:-Math.cos(an)*1.7, vy:-Math.sin(an)*1.7-0.5, life:12, col:p.cg>=1?"#fff3b0":"#ffcf5e"}); } // 儲氣: particles suck INWARD toward the fighter
      if(p.cg>=1){ ctx.save(); ctx.globalCompositeOperation="lighter"; ctx.strokeStyle="rgba(255,220,120,.85)"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(p.x-16,p.y+p.h+3); ctx.lineTo(p.x+4,p.y+p.h-3); ctx.lineTo(p.x+18,p.y+p.h+3); ctx.lineTo(p.x+p.w-2,p.y+p.h-2); ctx.lineTo(p.x+p.w+14,p.y+p.h+3); ctx.stroke(); ctx.restore(); } } // full charge: ground cracks glow
@@ -539,8 +604,6 @@ function draw(){ for(const p of players)if(p.flinchT>0)p.flinchT--;
    ctx.globalAlpha=1;
    ctx.fillStyle="#fff"; ctx.font="bold 12px sans-serif"; ctx.textAlign="center";
    ctx.fillText("P"+(p.i+1)+" "+c.name+(p.ai?" 🤖":p.kind==="remote"?" 🌐":" 🧑"),p.x+p.w/2,p.y-18); ctx.textAlign="left";
-   if(p.rf){ ctx.font="20px sans-serif"; ctx.textAlign="center"; ctx.fillText(RUNE_GLYPH[p.rf]||"✦",p.x+p.w/2,p.y-64); ctx.textAlign="left"; } // rune trigger flash
-   if(p.rc>0){ ctx.fillStyle="#ffd23f"; ctx.font="bold 12px sans-serif"; ctx.textAlign="center"; ctx.fillText("⚔征服者×"+p.rc,p.x+p.w/2,p.y-34); ctx.textAlign="left"; } // conqueror stacks
    if(p.combo>=3){ ctx.fillStyle="#ffd23f"; ctx.font="bold 14px sans-serif"; ctx.fillText(p.combo+" 連擊!",p.x-6,p.y-32); }
  }
  ctx.globalCompositeOperation="lighter";
@@ -550,6 +613,8 @@ function draw(){ for(const p of players)if(p.flinchT>0)p.flinchT--;
  ctx.globalAlpha=1; ctx.globalCompositeOperation="source-over";
  for(let i=fxTexts.length-1;i>=0;i--){ const t=fxTexts[i]; t.y-=0.7; t.t--; if(t.t<=0){ fxTexts.splice(i,1); continue; } ctx.globalAlpha=Math.min(1,t.t/20); ctx.fillStyle=t.col; ctx.font="bold 17px sans-serif"; ctx.textAlign="center"; ctx.fillText(t.txt,t.x,t.y); ctx.textAlign="left"; ctx.globalAlpha=1; }
  ctx.restore();
+ // off-screen players: coloured edge arrows in screen space, so nobody fights blind
+ for(const p of players){ if(!p.alive)continue; const sx=(p.x+p.w/2-camViewX)*camViewS; if(sx>=-24&&sx<=cv.width+24)continue; const sy=Math.max(28,Math.min(cv.height-28,(p.y+p.h/2-camViewY)*camViewS)); ctx.save(); ctx.fillStyle=CHARS[p.char].col; ctx.strokeStyle="rgba(0,0,0,.55)"; ctx.lineWidth=1.5; ctx.beginPath(); if(sx<0){ ctx.moveTo(14,sy); ctx.lineTo(30,sy-10); ctx.lineTo(30,sy+10); } else { ctx.moveTo(cv.width-14,sy); ctx.lineTo(cv.width-30,sy-10); ctx.lineTo(cv.width-30,sy+10); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
  // late-round mood: the light dies and the rain comes in (timer-driven, identical on every client)
  if(state==="fight"&&timer<=35*60){ const na=Math.min(0.34,(35*60-timer)/(18*60)*0.34); ctx.fillStyle="rgba(8,10,44,"+na+")"; ctx.fillRect(0,0,960,540);
    if(na>0.12){ ctx.strokeStyle="rgba(170,190,255,.4)"; ctx.lineWidth=1.2; ctx.beginPath(); for(let i=0;i<46;i++){ const rx=((i*173+frame*9)%1000)-20, ry=((i*269+frame*23)%580)-20; ctx.moveTo(rx,ry); ctx.lineTo(rx-3,ry+13); } ctx.stroke(); } }
@@ -648,12 +713,9 @@ function handleServerMsg(m,code){
  else if(m.type==="roster"){ const mine=m.players.find(p=>p.seat===mySlot); if(mine&&mine.ch!==undefined)myChar=mine.ch; syncCharBtn(); srvHostSeat=m.players.length?Math.min.apply(null,m.players.map(p=>p.seat)):-1;
    if(mode==="server"&&state!=="fight")netEl.textContent="🏠 房內真人 "+m.players.length+"/4（P"+m.players.map(p=>p.seat+1).join("、P")+"）"+(mySlot===srvHostSeat?" — 撳「開始對戰」開打（至少2真人）":" — 等 Host 開局");
    showStartBtn(); }
- else if(m.type==="picks"){ if(m.phase==="runes"&&!isSpectator&&mySlot>=0){ loPicked=m.picked||[]; const panelOpen=document.getElementById("loPanel").style.display==="flex";
-   if(!panelOpen)openLoadout("match",m.def,m.mine); // never reset an in-progress selection on later updates
-   const lt=document.getElementById("loTimer"); if(lt)lt.textContent="⏱ "+Math.ceil((m.runeT||0)/60)+" 秒"; } }
- else if(m.type==="started"){ state="fight"; closeLoadout(); syncCharBtn(); introT=100; lastHpMap={}; snapBuf=[]; pendingInputs=[]; mySeq=0; netEl.textContent="🚀 開打！（Server 計晒血量/攻擊，client 改唔到）"; showStartBtn(); }
+ else if(m.type==="started"){ state="fight"; syncCharBtn(); introT=100; lastHpMap={}; snapBuf=[]; pendingInputs=[]; mySeq=0; netEl.textContent="🚀 開打！（Server 計晒血量/攻擊，client 改唔到）"; showStartBtn(); }
  else if(m.type==="pong"){ const ms=Date.now()-m.t; const pe=document.getElementById("pingEl"); if(pe)pe.textContent="📶 "+ms+" ms"; }
- else if(m.type==="state"){ if(m.shk)shake=Math.max(shake,9); for(const sp of m.players){ if(sp.dr&&!lastDrMap[sp.seat]){ lastDrMap[sp.seat]=1; try{SFX.rise();}catch(e){} } if(!sp.dr)lastDrMap[sp.seat]=0; const prev=lastHpMap[sp.seat]; if(prev!==undefined&&sp.hp<prev){ const rp=players.find(x=>x.i===sp.seat); if(rp)spawnDmgFx(rp,prev-sp.hp); const drop=prev-sp.hp; if(drop>=18)shake=Math.max(shake,10); else if(drop>=10)shake=Math.max(shake,6); else if(drop>=5)shake=Math.max(shake,3); if(drop>=10){ try{SFX.hitH();}catch(e){} } else { try{SFX.hit();}catch(e){} } if(sp.hp<=0&&prev>0){ shake=13; if(rp)punchZoom(1.3,rp.x+rp.w/2,rp.y+rp.h/2,42); } } lastHpMap[sp.seat]=sp.hp;
+ else if(m.type==="state"){ if(m.shk)shake=Math.max(shake,9); for(const sp of m.players){ if(sp.dr&&!lastDrMap[sp.seat]){ lastDrMap[sp.seat]=1; try{SFX.rise();}catch(e){} } if(!sp.dr)lastDrMap[sp.seat]=0; const prev=lastHpMap[sp.seat]; if(prev!==undefined&&sp.hp<prev){ const rp=players.find(x=>x.i===sp.seat); if(rp)spawnDmgFx(rp,prev-sp.hp); const drop=prev-sp.hp; if(sp.seat===mySlot)buzzForDmg(drop,sp.hp<=0); else { const meP=players.find(x=>x.i===mySlot); if(meP&&meP.atkT>0)buzzForDmg(drop,sp.hp<=0); } if(drop>=18)shake=Math.max(shake,10); else if(drop>=10)shake=Math.max(shake,6); else if(drop>=5)shake=Math.max(shake,3); if(drop>=10){ try{SFX.hitH();}catch(e){} } else { try{SFX.hit();}catch(e){} } if(sp.hp<=0&&prev>0){ shake=13; if(rp)punchZoom(1.3,rp.x+rp.w/2,rp.y+rp.h/2,42); } } lastHpMap[sp.seat]=sp.hp;
   const pm=lastMpMap[sp.seat]; if(pm!==undefined&&sp.mp<pm-20){ const spent=pm-sp.mp; const rp=players.find(x=>x.i===sp.seat); const cn=rp?CHARS[rp.char].name:""; callout={ t:55, txt: spent>=100?("💥 "+cn+" 超必殺！！"):spent>=67?("🔥 "+cn+" 強化必殺！"):("✨ "+cn+" 必殺技！"), col: spent>=67?"#ff5340":"#ffd23f" }; if(spent>=67){ shake=Math.max(shake,7); try{SFX.ult();}catch(e){} } if(spent>=34&&rp){ punchZoom(spent>=100?1.35:spent>=67?1.25:1.15, rp.x+rp.w/2, rp.y+rp.h/2, spent>=67?30:20); rp.castT=14; fxRings.push({x:rp.x+rp.w/2,y:rp.y+rp.h/2,r:12,life:16,col:CHARS[rp.char].col}); } } lastMpMap[sp.seat]=sp.mp; } pushSnap(m); reconcile(m); if(m.roomPhase==="fight")state="fight"; else if(m.roomPhase==="over"){ state="over"; winner=m.winner; showStartBtn(); } }
  else if(m.type==="left"){ netEl.textContent="👋 P"+(m.seat+1)+" 離開咗（席位保留20秒等佢重連）"; }
  else if(m.type==="error"){ netEl.textContent="❌ "+(m.reason==="room_full"?"房已滿（4人）":m.reason==="need_2_humans"?"唔夠2個真人開唔到局（或者開AI補位）":m.reason==="not_host"?"得 Host 可以開局":m.reason); }
@@ -700,13 +762,13 @@ function renderFromBuffer(){ // other players: interpolate between the two snaps
    players=latest.players.map(s2=>{ const p=mkPlayer(s2.ch); p.i=s2.seat; p.char=s2.ch; p.kind=s2.kd; p.ai=(s2.kd==="ai"); p.human=!p.ai; p.x=s2.x; p.y=s2.y; return p; });
  }
  latest.players.forEach((sL,i)=>{ const p=players[i]; if(!p)return;
-   p.hp=sL.hp; p.maxhp=sL.maxhp; p.mp=sL.mp; p.alive=sL.al; p.face=sL.f; p.atkT=sL.at?6:Math.min(p.atkT,2); p.block=sL.bl?5:0; p.dodge=sL.dg?5:0; p.combo=sL.cb; p.sh=sL.sh||0; p.ba=sL.ba||0; p.hs=sL.hs||0; p.cg=sL.cg||0; p.dr=sL.dr||0; p.sl=sL.sl||0; p.rk=sL.rk||""; p.rc=sL.rc||0; p.rf=sL.rf||""; p.iv=sL.iv||0; p.og=(sL.og===undefined?1:sL.og);
+   p.hp=sL.hp; p.maxhp=sL.maxhp; p.mp=sL.mp; p.alive=sL.al; p.face=sL.f; p.atkT=sL.at?6:Math.min(p.atkT,2); p.block=sL.bl?5:0; p.dodge=sL.dg?5:0; p.combo=sL.cb; p.sh=sL.sh||0; p.ba=sL.ba||0; p.hs=sL.hs||0; p.cg=sL.cg||0; p.dr=sL.dr||0; p.sl=sL.sl||0; p.og=(sL.og===undefined?1:sL.og);
    if(sL.seat===mySlot&&!isSpectator)return; // my position comes from prediction, not the buffer
    const ea=a.m.players.find(x=>x.seat===sL.seat), eb=b.m.players.find(x=>x.seat===sL.seat);
    if(ea&&eb){ if(Math.abs(eb.x-ea.x)>90||Math.abs(eb.y-ea.y)>90){ p.x=eb.x; p.y=eb.y; } else { p.x=ea.x+(eb.x-ea.x)*alpha; p.y=ea.y+(eb.y-ea.y)*alpha; } } // big jumps (dashes/blinks) snap instantly — never smear a ghost across the screen
    else if(eb){ p.x=eb.x; p.y=eb.y; }
  });
- projs=latest.projs.map(o=>({x:o.x,y:o.y,vx:0,owner:(o.o||0),hv:o.hv||0,k:o.k||"fire",d:o.d||1,dmg:0,life:99})); srvMeteors=latest.mt||[]; srvZones=latest.zn||[]; srvShrunk=latest.sh||0; if(latest.pl)srvPlats=latest.pl.map(a=>({x:a[0],y:a[1],w:a[2],h:16})); srvPlatGone=(latest.pg===undefined?-1:latest.pg); srvPlatWarn=(latest.pgw===undefined?-1:latest.pgw); srvItems=latest.items||[]; srvWins=latest.wins||{}; srvRound=latest.rd||1; srvKo=(latest.koT>0)?{w:latest.koW,r:latest.koR,rd:latest.rd}:null;
+ projs=latest.projs.map(o=>({x:o.x,y:o.y,vx:0,owner:(o.o||0),hv:o.hv||0,k:o.k||"fire",d:o.d||1,dmg:0,life:99})); srvShrunk=latest.sh||0; if(latest.pl)srvPlats=latest.pl.map(a=>({x:a[0],y:a[1],w:a[2],h:16})); srvPlatGone=(latest.pg===undefined?-1:latest.pg); srvPlatWarn=(latest.pgw===undefined?-1:latest.pgw); srvItems=latest.items||[]; srvWins=latest.wins||{}; srvRound=latest.rd||1; srvKo=(latest.koT>0)?{w:latest.koW,r:latest.koR,rd:latest.rd}:null;
 }
 function applyServerState(m){
  timer=m.timer; winner=m.winner;
@@ -774,57 +836,8 @@ let guestSendT=0;
 function startOffline(){ stopServerConn(); mode="offline"; transport="ws"; ac(); resetGame(buildParticipants()); }
 document.getElementById("btnLocal2").onclick=()=>startOffline();
 let myRoomCode=""; let myChar=0;
-function syncCharBtn(){ const b=document.getElementById("btnChar"); const show=(mode==="server"&&!isSpectator&&mySlot>=0&&state==="lobby"); b.style.display=show?"":"none"; if(show)b.textContent="🔄 換角色："+CHARS[myChar].name+"（撳嚟轉）";
- const ri=document.getElementById("roleInfo"); if(ri){ ri.style.display=show?"":"none"; if(show){ const R=ROLES[myChar]; ri.textContent=R.tag+"｜"+R.play+"｜"+R.strong+"｜"+R.weak; } }
- const bl=document.getElementById("btnLoadout"); if(bl)bl.style.display=show?"":"none"; }
+function syncCharBtn(){ const b=document.getElementById("btnChar"); const show=(mode==="server"&&!isSpectator&&mySlot>=0&&state==="lobby"); b.style.display=show?"":"none"; if(show)b.textContent="🔄 換角色："+CHARS[myChar].name+"（撳嚟轉）"; }
 document.getElementById("btnChar").onclick=()=>{ myChar=(myChar+1)%4; if(sio)sio.emit("char",{ch:myChar}); syncCharBtn(); };
-// ---------- loadout: skill picks + rune page (one screen, shared 30 s phase; server validates) ----------
-const ROLES=[
- { tag:"🛡️ 戰士", play:"貼身連段，咩局面都應付到", strong:"強：全能冇死角", weak:"弱：冇一項最勁" },
- { tag:"🗡️ 刺客", play:"高速埋身爆發，秒咗就走", strong:"強：爆發＋穿身＋毒", weak:"弱：爆發完有真空期、脆" },
- { tag:"🏹 射手", play:"遠程投射＋減速，風箏對手", strong:"強：射程＋控制", weak:"弱：俾人貼身就危險" },
- { tag:"🐂 坦克", play:"高血霸體，硬食爆發再反打", strong:"強：霸體＋破防＋範圍控制", weak:"弱：慢，怕俾人風箏" }];
-const SKILL_INFO=[
- { t2:[["whirlwind","🌪️","旋風斬","身邊全方位斬"],["rising_slash","🐉","升龍斬","原地升空斬"],["shield_charge","🛡️","盾衝","舉盾衝前，衝緊唔受傷"]], s3:[["charge_slash","🏇","衝鋒斬","衝前連人帶路斬"],["holy_slash","✨","聖光斬","向前發大光波"],["counter_stance","🪞","反擊架勢","企定1秒，俾人打中即刻反斬"]], pj:[["sword","🗡️","飛劍","直線飛劍"],["great_wave","🌊","大劍氣波","慢、大、重"],["light_spear","🔆","光矛","極快，穿透"]] },
- { t2:[["shadow_clone","👥","影分身","衝前＋隱身0.75秒"],["smoke_bomb","💣","煙霧彈","範圍減速"],["chain_kick","🦶","連環踢","三腳推進"]], s3:[["backstab","🔪","背刺","閃去對手背後斬"],["shadow_prison","⛓️","瞬獄殺","閃埋去三連斬"],["poison_blade","🧪","毒刃","下一次近戰命中落毒"]], pj:[["shuriken","✴️","手裏劍","扇形三發"],["kunai_rain","🌧️","苦無雨","五發弧線"],["poison_dart","☠️","毒鏢","中鏢中毒"]] },
- { t2:[["frost_ring","❄️","冰環","身邊冰爆，硬直長"],["fire_wall","🌋","火牆","原地留火牆，企入去持續扣血"],["teleport","🔮","瞬移","即刻閃前"]], s3:[["meteor","🌠","隕石","鎖定最近對手延遲砸落"],["frost_prison","🥶","冰牢","遠距封印對手0.9秒"],["thunder_storm","⛈️","雷暴","大範圍落雷"]], pj:[["shadow","🟣","暗影波動","爆開＋減速"],["ice_shard","💎","冰錐","快，中招減速"],["fireball","☀️","火球","重，命中細爆"]] },
- { t2:[["roar","📢","怒吼","範圍震懾＋護盾"],["hammer_spin","🔨","旋風錘","兩邊重旋"],["stomp","👣","踐踏","細震地，破防"]], s3:[["roar_charge","🐂","怒吼衝鋒","霸體衝"],["berserk","😤","狂暴","6秒加攻加速，但受傷+15%"],["mountain_slam","⛰️","崩山擊","跳去最近對手落地全屏震"]], pj:[["qi","🌙","劍氣","貼地波"],["rock","🪨","擲石","弧線重石"],["shockwave","💥","衝擊波","快波，穿透"]] }];
-const KEYSTONES=[["conqueror","⚔️","征服者","連續命中疊層：每層+3%傷害，滿6層命中回血","precision"],["electrocute","⚡","電刑","2.5秒內對同一對手命中3次→額外爆發","domination"],["comet","☄️","彗星","投射物命中→隕石砸落命中點","sorcery"],["grasp","🌿","不滅之握","每4秒充能：下次近戰命中+8傷兼回血","resolve"]];
-const MINORS={ precision:[["lethal_tempo","⏩","致命節奏","攻擊冷卻-15%"],["pierce","🎯","破甲鋒","對高血量目標+12%傷害"],["windwalk","🌀","疾風步","閃避後+18%移速1.5秒"]], domination:[["shadowstep","🌑","影步","受投射物傷害-18%"],["relentless","🔥","猛衝","技能3/招式2冷卻-25%"],["bloodtaste","🩸","血嚐","造成傷害6%轉回血"]], sorcery:[["slowburn","🧊","減速增幅","你嘅減速+40%時間，打減速中目標+8%"],["manaflow","🔷","法力流","投射物命中回4氣"],["phase","💨","相位疾行","出特殊技/必殺後+12%移速2秒"]], resolve:[["laststand","💖","不滅之盾","每回合一次：致命傷留1血"],["lowguard","🧱","低血韌性","血<35%時受傷-12%"],["regen","🌱","回復","每2秒回1血，回到50%為止"]] };
-const KEY_TREE={}; for(const k of KEYSTONES)KEY_TREE[k[0]]=k[4];
-const MINOR_TREE_C={}; for(const t in MINORS)for(const mn of MINORS[t])MINOR_TREE_C[mn[0]]=t;
-const RUNE_GLYPH={}; for(const k of KEYSTONES)RUNE_GLYPH[k[0]]=k[1]; for(const t in MINORS)for(const mn of MINORS[t])RUNE_GLYPH[mn[0]]=mn[1]; RUNE_GLYPH.counter_stance="🪞";
-const DEFR_C=[{k:"conqueror",m:["lethal_tempo","pierce","bloodtaste"]},{k:"electrocute",m:["relentless","shadowstep","manaflow"]},{k:"comet",m:["manaflow","slowburn","shadowstep"]},{k:"grasp",m:["lowguard","laststand","pierce"]}];
-let loSel=null, loMode="preset", loPicked=[];
-function loDefSkills(ch){ const S=SKILL_INFO[ch]; return { t2:S.t2[0][0], s3:S.s3[0][0], pj:S.pj[0][0] }; }
-function loRunesValid(){ if(!loSel||!loSel.k||loSel.m.length!==3)return false; const kt=KEY_TREE[loSel.k]; return loSel.m.filter(x=>MINOR_TREE_C[x]===kt).length===2; }
-function sendLoadout(){ if(!sio||!loSel)return;
- if(loSel.t2&&loSel.s3&&loSel.pj)sio.emit("skills",{t2:loSel.t2,s3:loSel.s3,pj:loSel.pj});
- if(loRunesValid())sio.emit("runes",{k:loSel.k,m:loSel.m.slice()});
- const st=document.getElementById("loStatus"); if(st)st.textContent=(loMode==="match"?"⏳ 配裝階段：":"Preset（下場自動填入）：")+"技能 "+((loSel.t2&&loSel.s3&&loSel.pj)?"✔":"…")+" ｜ 符文 "+(loRunesValid()?"✔":"…（基石主系2粒＋副系1粒）"); }
-function renderLoadout(){ if(!loSel)return; const S=SKILL_INFO[myChar];
- const sk=document.getElementById("loSkills"); sk.innerHTML="";
- for(const slot of ["t2","s3","pj"]){ const lab=document.createElement("div"); lab.className="loLab"; lab.textContent=slot==="t2"?"招式2（I）":slot==="s3"?"技能3（↓+I）":"投射（K）"; sk.appendChild(lab);
-  const row=document.createElement("div"); row.className="loRow";
-  for(const o of S[slot]){ const b=document.createElement("button"); b.className="loOpt"+(loSel[slot]===o[0]?" sel":""); b.innerHTML=o[1]+" "+o[2]+"<small>"+o[3]+"</small>"; b.onclick=()=>{ loSel[slot]=o[0]; renderLoadout(); sendLoadout(); }; row.appendChild(b); }
-  sk.appendChild(row); }
- const kk=document.getElementById("loKeys"); kk.innerHTML=""; const krow=document.createElement("div"); krow.className="loRow";
- for(const k of KEYSTONES){ const b=document.createElement("button"); b.className="loOpt"+(loSel.k===k[0]?" sel":""); b.innerHTML=k[1]+" "+k[2]+"<small>"+k[3]+"</small>"; b.onclick=()=>{ loSel.k=k[0]; const kt=k[4]; let inT=0,out=0; loSel.m=loSel.m.filter(id=>{ const t=MINOR_TREE_C[id]; if(t===kt){ if(inT>=2)return false; inT++; return true; } if(out>=1)return false; out++; return true; }); renderLoadout(); sendLoadout(); }; krow.appendChild(b); }
- kk.appendChild(krow);
- const mm=document.getElementById("loMinors"); mm.innerHTML="";
- for(const t in MINORS){ const lab=document.createElement("div"); lab.className="loLab"; lab.textContent={precision:"精密",domination:"主宰",sorcery:"巫術",resolve:"堅決"}[t]; mm.appendChild(lab);
-  const row=document.createElement("div"); row.className="loRow";
-  for(const mn of MINORS[t]){ const b=document.createElement("button"); b.className="loOpt"+(loSel.m.includes(mn[0])?" sel":""); b.innerHTML=mn[1]+" "+mn[2]+"<small>"+mn[3]+"</small>";
-   b.onclick=()=>{ const m=loSel.m, ix=m.indexOf(mn[0]); if(ix>=0)m.splice(ix,1); else { if(m.length>=3){ const kt=KEY_TREE[loSel.k]; const same=m.filter(x=>MINOR_TREE_C[x]===t); const over=t===kt?m.filter(x=>MINOR_TREE_C[x]===kt):m.filter(x=>MINOR_TREE_C[x]!==kt); const victim=(t===kt&&over.length>=2)?over[0]:(t!==kt&&over.length>=1)?over[0]:m[0]; m.splice(m.indexOf(victim),1); } m.push(mn[0]); } renderLoadout(); sendLoadout(); };
-   row.appendChild(b); }
-  mm.appendChild(row); } }
-function openLoadout(md,def,mine){ loMode=md||"preset"; const d=def?{ t2:def.t2, s3:def.s3, pj:def.pj, k:def.k, m:def.m.slice() }:{ ...loDefSkills(myChar), k:DEFR_C[myChar].k, m:DEFR_C[myChar].m.slice() };
- loSel=mine&&mine.skills?{ t2:mine.skills.t2, s3:mine.skills.s3, pj:mine.skills.pj, k:mine.runes?mine.runes.k:d.k, m:mine.runes?mine.runes.m.slice():d.m.slice() }:d;
- document.getElementById("loPanel").style.display="flex"; renderLoadout(); sendLoadout(); }
-function closeLoadout(){ document.getElementById("loPanel").style.display="none"; }
-document.getElementById("btnLoadout").onclick=()=>openLoadout("preset",null,null);
-document.getElementById("btnLoClose").onclick=()=>closeLoadout();
-document.getElementById("btnLoDefault").onclick=()=>{ loSel={ ...loDefSkills(myChar), k:DEFR_C[myChar].k, m:DEFR_C[myChar].m.slice() }; renderLoadout(); sendLoadout(); };
 document.getElementById("btnHost").onclick=()=>{ const code=genCode(); myRoomCode=code; document.getElementById("roomCode").value=code; connect(code,true); };
 document.getElementById("btnInvite").onclick=()=>{
  if(!myRoomCode){ netEl.textContent="開咗房先有連結 — 撳「開房」先"; return; }
