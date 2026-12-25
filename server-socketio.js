@@ -19,26 +19,29 @@ const CHARS = [
 ];
 const PLATS = [ {x:0,y:FLOOR,w:W,h:70}, {x:260,y:350,w:300,h:16}, {x:760,y:270,w:280,h:16}, {x:1240,y:350,w:300,h:16}, {x:560,y:150,w:220,h:16}, {x:1020,y:150,w:220,h:16} ];
 const SPAWN = [200, 650, 1150, 1600];
-const blankIn = () => ({ l:0, r:0, j:0, a:0, s:0, b:0 });
+const blankIn = () => ({ l:0, r:0, j:0, a:0, s:0, b:0, h:0, d:0 });
 
-function mkPlayer(seat, kind) {
-  const c = CHARS[seat];
-  return { i: seat, char: seat, kind, x: SPAWN[seat], y: FLOOR - 46, w: 34, h: 46, vx: 0, vy: 0,
+function mkPlayer(seat, kind, char) {
+  const ci = (char === undefined ? seat : char), c = CHARS[ci];
+  return { i: seat, char: ci, kind, x: SPAWN[seat], y: FLOOR - 46, w: 34, h: 46, vx: 0, vy: 0,
     face: seat < 2 ? 1 : -1, hp: c.hp, maxhp: c.hp, mp: 0, alive: true, onGround: false, jumps: c.jumps,
-    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, prevIn: blankIn() };
+    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, prevIn: blankIn() };
 }
 function clampX(p) { p.x = Math.max(0, Math.min(W - p.w, p.x)); }
 function createGame(participants) {
-  return { players: participants.map(pt => mkPlayer(pt.seat, pt.kind)), projs: [], timer: 99 * 60, hitstop: 0, winner: -1, over: false };
+  return { players: participants.map(pt => mkPlayer(pt.seat, pt.kind, pt.char)), projs: [], items: [], itemT: 240, timer: process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60, hitstop: 0, winner: -1, over: false, round: 1, wins: {}, roundEndT: 0, roundWinner: -1, roundReason: "", pendingEnd: null };
 }
+const TEST_ITEMS = process.env.AC_TEST_ITEMS === "1"; // test hook: deterministic item spawns (never set in production)
 function hurt(g, att, def, dmg, opts) {
   opts = opts || {}; if (!def.alive || def.dodge > 0) return;
-  let d = dmg;
+  if (def.shield > 0) { def.shield = 0; def.hitFlash = 6; g.hitstop = Math.max(g.hitstop, 3); return; } // shield eats one hit entirely
+  let d = (att && att.buffAtk > 0) ? Math.round(dmg * 1.35) : dmg; // burst mode: +35% damage
+  if (att && att.combo >= 3) d = Math.round(d * 1.15); // combo bonus: 3+ chain hits hurt more (Street-Fighter feel)
   if (def.block > 0 && !opts.unblock) { d = Math.round(d * 0.2); def.mp = Math.min(100, def.mp + 4); }
   if (CHARS[def.char].armor) d = Math.round(d * (1 - CHARS[def.char].armor));
   def.hp -= d; def.hitFlash = 6; if (!opts.noStun) def.stun = Math.max(def.stun, opts.stun || 10);
   // *** NO KNOCKBACK — hits never move the victim (the game's core rule) ***
-  att.mp = Math.min(100, att.mp + (opts.mpGain || 8)); att.combo++; att.comboT = 50;
+  att.mp = Math.min(100, att.mp + (opts.mpGain || 8)); att.combo++; att.comboT = 50; att.cancelWin = 40; // cancel window: a connected hit can chain straight into the next move
   g.hitstop = Math.max(g.hitstop, opts.hitstop || 4);
   if (def.hp <= 0) { def.hp = 0; def.alive = false; checkEnd(g); }
 }
@@ -50,17 +53,23 @@ function melee(g, p) {
     if (inX && inY) hurt(g, p, q, c.dmg);
   }
 }
+function faceNearest(g, p) { let best = null, bd = 1e9; for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } } if (best) p.face = best.x > p.x ? 1 : -1; }
 function special(g, p) {
   const c = CHARS[p.char], ult = p.mp >= 100;
-  if (p.mp < 30) return; p.mp -= ult ? 100 : 30; const D = ult ? 2 : 1;
+  if (p.mp < 30) return; faceNearest(g, p); p.mp -= ult ? 100 : 30; const D = ult ? 2 : 1;
   if (p.char === 0) { p.vy = -11; melee(g, p); for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 70 && q.y < p.y + 40) hurt(g, p, q, Math.round(10 * D), { stun: 16 }); }
   else if (p.char === 1) { const from = p.x; p.x += p.face * (ult ? 300 : 190); clampX(p); for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x > from && q.x < p.x) || (p.face < 0 && q.x < from && q.x > p.x)) && Math.abs(q.y - p.y) < 50) hurt(g, p, q, Math.round(11 * D), { stun: 14 }); }
   else if (p.char === 2) { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < (ult ? 170 : 120)) hurt(g, p, q, Math.round(12 * D), { stun: 15 }); }
   else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < (ult ? 260 : 170) && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(13 * D), { stun: 18 }); }
 }
-function checkEnd(g) {
+function checkEnd(g) { // a KO ends the ROUND, not the match (first to 2 round wins)
   const alive = g.players.filter(p => p.alive);
-  if (alive.length <= 1 && !g.over) { g.over = true; g.winner = alive.length ? alive[0].i : -1; }
+  if (alive.length <= 1 && !g.over && !g.pendingEnd && g.roundEndT <= 0) g.pendingEnd = { winner: alive.length ? alive[0].i : -1, reason: "ko" };
+}
+function resetRound(g) {
+  const kinds = {}; for (const p of g.players) kinds[p.i] = { kind: p.kind, char: p.char };
+  g.players = g.players.map(p => mkPlayer(p.i, kinds[p.i].kind, kinds[p.i].char));
+  g.projs = []; g.items = []; g.itemT = 240; g.timer = process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60; g.round++; g.roundWinner = -1; g.roundReason = "";
 }
 function aiInput(g, p) {
   const inp = blankIn(); if (!p.alive) return inp;
@@ -75,25 +84,99 @@ function aiInput(g, p) {
   return inp;
 }
 function edge(p, inp, k) { const was = p.prevIn[k] ? 1 : 0; return inp[k] && !was; }
+
+function motionSig(p, dir) { // down then forward (dir=1, 波動) or down then back (dir=-1, 逆波動) in recent inputs
+  let sawD = false;
+  for (const fr of p.hist) { if (fr.d) sawD = true; else if (sawD && (dir > 0 ? fr.f : fr.bk)) return true; }
+  return false;
+}
+function motionDD(p) { let prev = 0, n = 0; for (const fr of p.hist) { if (fr.d && !prev) n++; prev = fr.d; } return n >= 2; } // down,down — the 超必殺 motion
+function signature(g, p, D, cost) { // 招牌必殺 (down,fwd,special): stronger, character-specific
+  faceNearest(g, p); p.mp -= cost;
+  if (p.char === 0) { g.projs.push({ x: p.x + p.w / 2 + p.face * 24, y: p.y + 16, vx: p.face * 10, owner: p.i, dmg: Math.round(14 * D), life: 70, heavy: 1 }); }
+  else if (p.char === 1) { const from = p.x; p.x += p.face * (sup ? 380 : 300); clampX(p); for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x > from && q.x < p.x) || (p.face < 0 && q.x < from && q.x > p.x)) && Math.abs(q.y - p.y) < 50) hurt(g, p, q, Math.round(16 * D), { stun: 16 }); }
+  else if (p.char === 2) { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < (sup ? 200 : 150)) hurt(g, p, q, Math.round(14 * D), { stun: 15 }); g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: 10, life: 60 }); }
+  else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < (D > 1 ? 260 : 200) && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(14 * D), { stun: 18 }); }
+  p.atkT = 10; return true;
+}
+function signature2(g, p, D, cost) { // 逆波動必殺 (down,back,special): the other signature
+  if (p.char === 1) { // assassin: blink behind the nearest enemy and strike
+    let best = null, bd = 1e9; for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } }
+    if (!best || bd > 430) return false;
+    p.mp -= cost; p.x = Math.max(0, Math.min(W - p.w, best.x - best.face * 48)); p.face = best.x > p.x ? 1 : -1; p.atkT = 10;
+    hurt(g, p, best, Math.round(14 * D), { stun: 16 }); return true;
+  }
+  faceNearest(g, p); p.mp -= cost; p.atkT = 10;
+  if (p.char === 0) { p.vy = -11; for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 98 && q.y < p.y + 58) hurt(g, p, q, Math.round(16 * D), { stun: 20 }); } // knight rising slash (anti-air)
+  else if (p.char === 2) { p.dodge = 10; for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 135) hurt(g, p, q, Math.round(12 * D), { stun: 24 }); } // mage frost ring + slip away
+  else { p.shield = 1; for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 165 && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(12 * D), { stun: 16 }); } // brute armour slam + shield
+  return true;
+}
 function stepGame(g, inputFor) {
   if (g.hitstop > 0) { g.hitstop--; return; }
-  if (!g.over) { g.timer--; if (g.timer <= 0) { g.over = true; let bh = -1; g.winner = -1; for (const p of g.players) if (p.alive && p.hp > bh) { bh = p.hp; g.winner = p.i; } } }
+  if (!g.over) {
+    if (g.pendingEnd) { const pe = g.pendingEnd; g.pendingEnd = null; g.roundWinner = pe.winner; g.roundReason = pe.reason; if (pe.winner >= 0) g.wins[pe.winner] = (g.wins[pe.winner] || 0) + 1; g.roundEndT = 170; }
+    if (g.roundEndT > 0) { g.roundEndT--; if (g.roundEndT <= 0) { if ((g.wins[g.roundWinner] || 0) >= 2) { g.over = true; g.winner = g.roundWinner; } else resetRound(g); } return; }
+    g.timer--; if (g.timer <= 0 && !g.pendingEnd) { let bh = -1, bw = -1; for (const p of g.players) if (p.alive && p.hp > bh) { bh = p.hp; bw = p.i; } g.pendingEnd = { winner: bw, reason: "time" }; }
+  }
   for (const p of g.players) {
     if (!p.alive) continue;
     const inp = inputFor(p), c = CHARS[p.char];
-    if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) p.stun--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; }
+    if (p.alive && p.onGround && p.stun <= 0) faceNearest(g, p); // fighters always face their opponent; forward/back are opponent-relative
+    p.hist.push({ d: inp.d ? 1 : 0, f: ((inp.r && p.face > 0) || (inp.l && p.face < 0)) ? 1 : 0, bk: ((inp.l && p.face > 0) || (inp.r && p.face < 0)) ? 1 : 0 }); if (p.hist.length > 48) p.hist.shift();
+    if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) p.stun--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--;
     p.block = (inp.b && p.onGround && p.stun <= 0) ? 6 : Math.max(0, p.block - 1);
     if (p.stun <= 0) {
-      const sp = c.speed * (p.block > 0 ? 0.35 : 1);
-      if (inp.l) { p.vx = -sp; p.face = -1; } else if (inp.r) { p.vx = sp; p.face = 1; } else p.vx *= 0.6;
+      const sp = c.speed * (p.block > 0 ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1); // burst: +20% speed too
+      if (inp.d && p.onGround) { p.vx = 0; } // crouch: rooted, sets up sweep / 波動 motion
+      else if (inp.l) { p.vx = -sp; p.face = -1; } else if (inp.r) { p.vx = sp; p.face = 1; } else p.vx *= 0.6;
       if (edge(p, inp, "j") && p.jumps > 0) { p.vy = -12.5; p.jumps--; }
       if (edge(p, inp, "b") && !p.onGround) p.dodge = 12;
-      if (edge(p, inp, "a") && p.atkCd <= 0) {
-        p.atkCd = p.char === 1 ? 14 : 20; p.atkT = 8;
-        if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: c.dmg, life: 60 });
-        else melee(g, p);
+      let threw = false;
+      if (edge(p, inp, "a") && inp.h && p.atkCd <= 0) { // 抓投: attack+heavy together = throw attempt (hit or whiff, it is the only move that tick)
+        const tgt = g.players.find(q => q !== p && q.alive && Math.abs((q.x + q.w / 2) - (p.x + p.w / 2)) < 64 && Math.abs(q.y - p.y) < 50);
+        threw = true;
+        if (tgt) { p.atkCd = 36; p.atkT = 10; hurt(g, p, tgt, 14, { unblock: true, stun: 24, hitstop: 7, mpGain: 10 }); p.cancelWin = 0; }
+        else { p.atkCd = 16; p.atkT = 6; } // whiffed throw: short recovery, punishable
       }
-      if (edge(p, inp, "s")) special(g, p);
+      if (!threw && edge(p, inp, "a") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0;
+        const fwdHeld = (inp.r && p.face > 0) || (inp.l && p.face < 0), backHeld = (inp.l && p.face > 0) || (inp.r && p.face < 0);
+        if (p.block > 0 && p.mp >= 15) { // 防禦反擊 guard counter: strike back out of block, costs 15 MP
+          p.mp -= 15; p.atkCd = 26; p.atkT = 8;
+          if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: Math.round(c.dmg * 1.3), life: 60 });
+          else for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); if (inX && Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56) hurt(g, p, q, Math.round(c.dmg * 1.3), { stun: 16, hitstop: 6 }); }
+        }
+        else if (fwdHeld) { // 特殊技 fwd+attack: dash strike
+          p.x += p.face * 55; clampX(p); p.atkCd = 24; p.atkT = 8;
+          if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 11, owner: p.i, dmg: c.dmg + 2, life: 60 });
+          else for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); if (inX && Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56) hurt(g, p, q, c.dmg + 2, { stun: 13 }); }
+        }
+        else if (backHeld) { // 特殊技 back+attack: anti-air slash (hits high)
+          p.atkCd = 24; p.atkT = 8;
+          if (p.char === 2) { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 100) hurt(g, p, q, c.dmg + 2, { stun: 16 }); }
+          else for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); const dyC = (q.y + q.h / 2) - (p.y + p.h / 2); if (inX && dyC < 34 && dyC > -100) hurt(g, p, q, c.dmg + 2, { stun: 16 }); }
+        }
+        else if (inp.d) { // 掃腿 sweep: low, unblockable, trips
+          p.atkCd = 24; p.atkT = 8;
+          if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 34, vx: p.face * 8, owner: p.i, dmg: 6, life: 50, heavy: 1 });
+          else for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); const inY = Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56; if (inX && inY) hurt(g, p, q, 6, { unblock: true, stun: 18, hitstop: 5 }); }
+        } else {
+          p.atkCd = p.char === 1 ? 14 : 20; p.atkT = 8;
+          if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: c.dmg, life: 60 });
+          else melee(g, p);
+        }
+      }
+      if (!threw && edge(p, inp, "h") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; // heavy (kick)
+        p.atkCd = 32; p.atkT = 10;
+        if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 8, owner: p.i, dmg: Math.round(c.dmg * 1.8), life: 60, heavy: 1 });
+        else { const hd = Math.round(c.dmg * 1.8); for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); const inY = Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56; if (inX && inY) hurt(g, p, q, hd, { stun: 16, hitstop: 6 }); } }
+      }
+      if (edge(p, inp, "s") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; let done = false;
+        if (motionDD(p) && p.mp >= 60) done = signature(g, p, 1.9, 60); // 超必殺: down,down,special
+        else if (motionSig(p, 1) && p.mp >= 30) { const sup = p.mp >= 100; done = signature(g, p, sup ? 1.6 : 1, sup ? 100 : 30); }
+        else if (motionSig(p, -1) && p.mp >= 30) { const sup = p.mp >= 100; done = signature2(g, p, sup ? 1.6 : 1, sup ? 100 : 30); }
+        if (!done) special(g, p);
+      }
     } else p.vx *= 0.5;
     p.prevIn = Object.assign({}, inp);
     p.vy += GRAV; if (p.vy > 16) p.vy = 16;
@@ -107,12 +190,32 @@ function stepGame(g, inputFor) {
     if (pr.x < 0 || pr.x > W) pr.life = 0;
   }
   g.projs = g.projs.filter(p => p.life > 0);
+  // ---- items: spawn every ~10 s (max 2 on field), pickup on touch ----
+  if (!g.over) {
+    if (g.itemT > 0) g.itemT--;
+    if (g.itemT <= 0 && g.items.length < 2) {
+      if (TEST_ITEMS) { g.items.push({ x: SPAWN[0] + 70, y: FLOOR - 26, k: g.itemsSpawned ? "atk" : "heal" }); }
+      else { const pl = PLATS[Math.floor(Math.random() * PLATS.length)]; const kinds = ["heal", "chi", "atk", "shield"];
+        g.items.push({ x: Math.round(pl.x + 20 + Math.random() * Math.max(10, pl.w - 66)), y: pl.y - 26, k: kinds[Math.floor(Math.random() * kinds.length)] }); }
+      g.itemsSpawned = (g.itemsSpawned || 0) + 1; g.itemT = 600;
+    }
+    for (const p of g.players) { if (!p.alive) continue;
+      for (let ii = g.items.length - 1; ii >= 0; ii--) { const it = g.items[ii];
+        if (Math.abs(p.x + p.w / 2 - (it.x + 13)) < 30 && Math.abs(p.y + p.h / 2 - (it.y + 13)) < 40) {
+          if (it.k === "heal") p.hp = Math.min(p.maxhp, p.hp + 30);
+          else if (it.k === "chi") p.mp = Math.min(100, p.mp + 50);
+          else if (it.k === "atk") p.buffAtk = 900; // burst 15 s
+          else if (it.k === "shield") p.shield = 1;
+          g.items.splice(ii, 1);
+        } }
+    }
+  }
 }
 
 
 function validInput(raw) { // anti-cheat: only the six known fields, each coerced to 0/1 — position/HP from clients are ignored entirely
   const o = blankIn(); if (!raw || typeof raw !== "object") return o;
-  for (const k of ["l", "r", "j", "a", "s", "b"]) o[k] = raw[k] ? 1 : 0; return o;
+  for (const k of ["l", "r", "j", "a", "s", "b", "h", "d"]) o[k] = raw[k] ? 1 : 0; return o;
 }
 
 // ================= rooms (same state machine as the raw-ws server) =================
@@ -124,7 +227,7 @@ function getOrCreateRoom(roomId) {
 }
 function connectedHumans(room) { let n = 0; for (const m of room.players.values()) if (m.sock) n++; return n; }
 function hostSeat(room) { let best = -1; for (const m of room.players.values()) if (m.sock && (best < 0 || m.seat < best)) best = m.seat; return best; }
-function roster(room) { return [...room.players.values()].sort((a, b) => a.seat - b.seat).map(m => ({ seat: m.seat, connected: !!m.sock, held: !!m.holdTimer })); }
+function roster(room) { return [...room.players.values()].sort((a, b) => a.seat - b.seat).map(m => ({ seat: m.seat, ch: (m.charChoice === undefined ? m.seat : m.charChoice), connected: !!m.sock, held: !!m.holdTimer })); }
 function roomChannel(room) { return "room:" + room.id; }
 function broadcast(room, m) { io.to(roomChannel(room)).emit(m.type, m); } // Socket.IO room broadcast (players + spectators)
 function sendMember(member, m) { if (member.sock) member.sock.emit(m.type, m); }
@@ -132,13 +235,14 @@ function broadcastRoster(room) { broadcast(room, { type: "roster", phase: room.p
 function statePayload(room) {
   const g = room.game;
   return { type: "state", roomPhase: room.phase, timer: g ? g.timer : 0, winner: g ? g.winner : -1, over: room.phase === "over",
-    projs: g ? g.projs.map(o => ({ x: Math.round(o.x), y: Math.round(o.y) })) : [],
-    players: g ? g.players.map(p => ({ seat: p.i, ch: p.char, kd: p.kind, x: Math.round(p.x), y: Math.round(p.y), f: p.face, hp: Math.ceil(p.hp), maxhp: p.maxhp, mp: Math.floor(p.mp), al: p.alive, at: p.atkT > 0 ? 1 : 0, bl: p.block > 0 ? 1 : 0, dg: p.dodge > 0 ? 1 : 0, cb: p.combo, sq: p.lastSeq || 0 })) : [] };
+    projs: g ? g.projs.map(o => ({ x: Math.round(o.x), y: Math.round(o.y), o: o.owner, hv: o.heavy ? 1 : 0 })) : [],
+    items: g ? g.items : [], rd: g ? g.round : 1, wins: g ? g.wins : {}, koT: g ? g.roundEndT : 0, koW: g ? g.roundWinner : -1, koR: g ? g.roundReason : "",
+    players: g ? g.players.map(p => ({ seat: p.i, ch: p.char, kd: p.kind, x: Math.round(p.x), y: Math.round(p.y), f: p.face, hp: Math.ceil(p.hp), maxhp: p.maxhp, mp: Math.floor(p.mp), al: p.alive, at: p.atkT > 0 ? 1 : 0, bl: p.block > 0 ? 1 : 0, dg: p.dodge > 0 ? 1 : 0, cb: p.combo, sh: p.shield ? 1 : 0, ba: Math.ceil((p.buffAtk || 0) / 60), sq: p.lastSeq || 0 })) : [] };
 }
 function startMatch(room, aiFill) {
   const seats = [...room.players.values()].sort((x, y) => x.seat - y.seat);
-  const parts = seats.map(m => ({ seat: m.seat, kind: "human" }));
-  if (aiFill) for (let sIdx = 0; sIdx < 4; sIdx++) if (!parts.find(x => x.seat === sIdx)) parts.push({ seat: sIdx, kind: "ai" });
+  const parts = seats.map(m => ({ seat: m.seat, kind: "human", char: (m.charChoice === undefined ? m.seat : m.charChoice) }));
+  if (aiFill) for (let sIdx = 0; sIdx < 4; sIdx++) if (!parts.find(x => x.seat === sIdx)) parts.push({ seat: sIdx, kind: "ai", char: sIdx });
   parts.sort((x, y) => x.seat - y.seat);
   room.game = createGame(parts); room.phase = "fight"; room.aiFill = !!aiFill; room.tickCount = 0;
   broadcast(room, { type: "started", players: parts });
@@ -247,6 +351,9 @@ setInterval(() => {
 // ================= HTTP + Socket.IO transport =================
 const httpServer = http.createServer((req, res) => {
   if (req.url === "/status") { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true, rooms: rooms.size, engine: "socket.io" })); return; }
+  if (req.url.startsWith("/assets/")) { const fn = path.basename(req.url.split("?")[0]); const ct = fn.endsWith(".webp") ? "image/webp" : fn.endsWith(".png") ? "image/png" : null;
+    if (!ct) { res.writeHead(404); res.end("nope"); return; }
+    fs.readFile(path.join(__dirname, "assets", fn), (err, data) => { if (err) { res.writeHead(404); res.end("nope"); return; } res.writeHead(200, { "Content-Type": ct, "Cache-Control": "public, max-age=86400" }); res.end(data); }); return; }
   fs.readFile(path.join(__dirname, "index.html"), (err, data) => {
     if (err) { res.writeHead(500); res.end("index.html missing"); return; }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); res.end(data);
@@ -276,6 +383,12 @@ io.on("connection", (socket) => {
     }
   }
   socket.on("join", (msg) => { if (rateOk() && msg && typeof msg === "object") handleJoin(socket, msg); });
+  socket.on("char", (msg) => {
+    const room = rooms.get(socket.data.roomId || ""); if (!room || socket.data.spectator || room.phase !== "lobby") return;
+    const member = room.players.get(socket.data.playerId || ""); if (!member || member.sock !== socket) return;
+    const ch = Math.floor(Number(msg && msg.ch)); if (!(ch >= 0 && ch <= 3)) return;
+    member.charChoice = ch; broadcastRoster(room);
+  });
   socket.on("start", (msg) => {
     if (!rateOk()) return;
     const room = rooms.get(socket.data.roomId || ""); if (!room || socket.data.spectator) return;

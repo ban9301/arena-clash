@@ -17,12 +17,13 @@ function buildWorld(search){
   sessionStorage:{ _d:{}, getItem(k){return this._d[k]||null}, setItem(k,v){this._d[k]=v} },
   localStorage:{ _d:{}, getItem(k){return this._d[k]||null}, setItem(k,v){this._d[k]=v} },
   addEventListener:(t,f)=>{ (listeners[t]=listeners[t]||[]).push(f); },
+  Image:class{ constructor(){ this.complete=false; this.naturalWidth=0; } },
   requestAnimationFrame:()=>{},
   io:(url,opts)=>{ sandbox.__lastIoUrl=url; return fakeSocket; },
   __fakeSocket:fakeSocket, __listeners:listeners,
  };
  sandbox.window=sandbox; sandbox.globalThis=sandbox;
- sandbox.document={ getElementById:(id)=>els[id]||(els[id]=makeEl(id)), createElement:()=>makeEl('script'), head:makeEl('head'), body:makeEl('body'), querySelectorAll:()=>[] };
+ sandbox.document={ getElementById:(id)=>els[id]||(els[id]=makeEl(id)), createElement:()=>makeEl('script'), head:makeEl('head'), body:makeEl('body'), querySelectorAll:()=>[], addEventListener:()=>{} };
  sandbox.document.getElementById('cv').getContext=()=>ctx2d;
  // socket.io client script "loads" instantly: window.io already present -> loadSIO cb runs sync
  vm.createContext(sandbox);
