@@ -17,7 +17,7 @@ const CHARS = [
   { name: "法師", speed: 4.3, dmg: 7,  hp: 95,  jumps: 2, range: 52 },
   { name: "蛮獸", speed: 3.8, dmg: 12, hp: 140, jumps: 2, range: 56, armor: 0.3 },
 ];
-const PLATS = [ {x:0,y:FLOOR,w:W,h:70}, {x:180,y:360,w:380,h:16}, {x:980,y:360,w:440,h:16}, {x:1840,y:360,w:380,h:16}, {x:480,y:278,w:340,h:16}, {x:1560,y:278,w:340,h:16}, {x:1020,y:205,w:360,h:16} ];
+const PLATS = [ {x:0,y:FLOOR,w:W,h:70}, {x:180,y:368,w:368,h:16}, {x:976,y:368,w:448,h:16}, {x:1852,y:368,w:368,h:16}, {x:470,y:292,w:360,h:16}, {x:1570,y:292,w:360,h:16}, {x:760,y:232,w:200,h:16}, {x:1440,y:232,w:200,h:16}, {x:990,y:232,w:420,h:16} ];
 const SPAWN = [250, 800, 1550, 2100];
 const CRUMBLE_IDX = 4; // the mid-left tier-2 platform gives way late in the round
 const blankIn = () => ({ l:0, r:0, j:0, a:0, s:0, b:0, h:0, d:0, t:0, g:0, v:0 });
@@ -158,7 +158,7 @@ function skill3(g, p) { // 技能3 (down + move-2 key): ONE extra signature-flav
   if (p.char === 0) { // knight 衝鋒斬: dashing slash — cuts everyone along the dash path, not just at the end
     const from = p.x; p.x += p.face * 150; clampX(p); p.dodge = 4;
     for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > from && q.x < p.x + p.w) || (p.face < 0 && q.x < from + p.w && q.x + q.w > p.x)) && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 12, { stun: 16, hitstop: 5 });
-    p.atkBox = { t: 5, dmg: 12, stun: 16, hs: 5, unb: false, yMode: 0, face: p.face, hit: new Set() };
+    // QA S1: no trailing atkBox — the path pass IS the hit (a fresh box used to double-hit for 24 at ~165px)
   } else if (p.char === 1) { // assassin 背刺: blink behind the nearest foe and cut
     let best = null, bd = 430;
     for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } }
@@ -183,7 +183,7 @@ function stepGame(g, inputFor) {
     if (!g.shrunk && !g.pendingEnd && g.roundTicks >= 3600) { const tBoom = process.env.AC_TEST_SHRINK === "1" ? (99 * 60 - 11 * 60) : 25 * 60;
       if (g.timer <= tBoom) g.shrunk = true; }
     if (!g.pendingEnd && (g.roundTicks >= 3600 || process.env.AC_TEST_CRUMBLE === "1")) { // mid-round stage change: one platform cracks, then gives way
-      const tWarn = process.env.AC_TEST_CRUMBLE === "1" ? g.roundTicks - 6 * 60 : 60 * 60, tGone = process.env.AC_TEST_CRUMBLE === "1" ? g.roundTicks - 8 * 60 : 55 * 60;
+      const tWarn = process.env.AC_TEST_CRUMBLE === "1" ? g.roundTicks - 8 * 60 : 60 * 60, tGone = process.env.AC_TEST_CRUMBLE === "1" ? g.roundTicks - 11 * 60 : 55 * 60;
       if (g.platGone < 0 && g.timer <= tGone) g.platGone = CRUMBLE_IDX;
       else if (g.platWarn < 0 && g.timer <= tWarn) g.platWarn = CRUMBLE_IDX; }
     if (g.timer <= 0 && !g.pendingEnd) { let bh = -1, bw = -1; for (const p of g.players) if (p.alive && p.hp > bh) { bh = p.hp; bw = p.i; } g.pendingEnd = { winner: bw, reason: "time" }; }
@@ -200,7 +200,7 @@ function stepGame(g, inputFor) {
       if (inp.d && p.onGround) { p.vx = 0; } // crouch: rooted, sets up sweep / 波動 motion
       else if (inp.l) { p.vx = -sp; p.face = -1; } else if (inp.r) { p.vx = sp; p.face = 1; } else p.vx *= 0.6;
       if (p.dodge > 0 && p.onGround) p.vx = (p.dodgeDir || p.face) * 7.5; // dodge roll speed
-      p.dHold = (inp.d && p.onGround) ? p.dHold + 1 : 0;
+      p.dHold = (inp.d && p.onGround && !inp.a && !inp.h && !inp.s && !inp.t && !inp.g && !inp.v && !inp.b) ? p.dHold + 1 : 0; // drop-through needs a PURE down-hold (QA S5: any other input during the hold cancels it, so down-moves never drop you by accident)
       if (p.dHold === 14 && p.onGround) { const feet0 = p.y + p.h; const pl0 = PLATS.slice(1).find(pl => Math.abs(feet0 - pl.y) < 3 && p.x + p.w > pl.x + 4 && p.x < pl.x + pl.w - 4); if (pl0) { p.dropT = 10; p.y += 4; p.vy = 3; p.onGround = false; p.dHold = 0; } }
       if (edge(p, inp, "j") && inp.d && p.onGround) { const feet0 = p.y + p.h; const pl0 = PLATS.slice(1).find(pl => Math.abs(feet0 - pl.y) < 3 && p.x + p.w > pl.x + 4 && p.x < pl.x + pl.w - 4); if (pl0) { p.dropT = 10; p.y += 4; p.vy = 3; p.onGround = false; } else if (p.jumps > 0) { p.vy = -15.5; p.jumps--; } }
       else if (edge(p, inp, "j") && p.jumps > 0) { p.vy = -15.5; p.jumps--; } // higher jump: every platform is reachable from the one below
@@ -240,7 +240,7 @@ function stepGame(g, inputFor) {
         }
         else if (inp.d) { // ↓+attack: ground move — a different one for every character
           if (p.char === 0) { p.atkCd = 24; p.atkT = 8; p.atkBox = { t: 6, dmg: 8, stun: 16, hs: 5, unb: true, yMode: 0, face: p.face, hit: new Set() }; } // knight 破地斬: unblockable slam (the sweep's heir)
-          else if (p.char === 1) { p.x += p.face * 95; clampX(p); p.dodge = Math.max(p.dodge, 4); p.atkCd = 22; p.atkT = 8; p.atkBox = { t: 6, dmg: 7, stun: 12, hs: 4, unb: false, yMode: 0, face: p.face, hit: new Set() }; } // assassin 滑鏟: low sliding kick
+          else if (p.char === 1) { const from = p.x; p.x += p.face * 95; clampX(p); p.dodge = Math.max(p.dodge, 4); p.atkCd = 22; p.atkT = 8; for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > from && q.x < p.x + p.w) || (p.face < 0 && q.x < from + p.w && q.x + q.w > p.x)) && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 7, { stun: 12, hitstop: 4 }); } // assassin 滑鏟: path-hit slide (an end-position box whiffed whenever the slide carried past the foe)
           else if (p.char === 2) { p.atkCd = 26; p.atkT = 8; for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 95) { hurt(g, p, q, 6, { stun: 10, hitstop: 4 }); q.slowT = Math.max(q.slowT, 60); } } // mage 影縛爆: point-blank burst + brief slow
           else { p.atkCd = 28; p.atkT = 9; for (const q of g.players) if (q !== p && q.alive && q.onGround && Math.abs(q.x - p.x) < 175 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 10, { stun: 18, hitstop: 6, unblock: true }); g.hitstop = Math.max(g.hitstop, 5); } // brute 震地 (moved here from skill 3)
         } else {
@@ -287,6 +287,7 @@ function stepGame(g, inputFor) {
   for (const p of g.players) if (p.atkBox) stepBox(g, p);
   for (const pr of g.projs) { pr.life--; pr.vy = (pr.vy || 0) + (pr.grav || 0);
     for (let ss = 0; ss < 2 && pr.life > 0; ss++) { pr.x += pr.vx / 2; pr.y += (pr.vy || 0) / 2; // sub-stepped: fast projectiles cannot tunnel through a player between ticks
+    if (pr.kind !== "qi" && pr.life > 0) for (let pi = 1; pi < PLATS.length; pi++) { if (pi === g.platGone) continue; const pl = PLATS[pi]; if (pr.x > pl.x - 4 && pr.x < pl.x + pl.w + 4 && pr.y > pl.y - 8 && pr.y < pl.y + pl.h + 4) { pr.life = 0; break; } } // projectiles die on platforms (QA general); the ground wave rides the floor and is exempt
     for (const q of g.players) if (q.alive && q.i !== pr.owner && Math.abs(q.x + q.w / 2 - pr.x) < 30 && Math.abs(q.y + q.h / 2 - pr.y) < 36) { const att = g.players.find(x => x.i === pr.owner);
       if (pr.kind === "shuriken") hurt(g, att, q, pr.dmg, { stun: 8, hitstop: 3 }); // small stun: the assassin dashes in behind it
       else if (pr.kind === "shadow" && pr.plain) hurt(g, att, q, pr.dmg, { stun: 12, hitstop: 4 }); // 影波衝: the short one — no burst, no slow
