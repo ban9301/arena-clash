@@ -79,7 +79,6 @@ function hurt(g, att, def, dmg, opts) {
   if (def.counterT > 0 && !opts.proj && att && att !== def) { def.counterT = 0; def.rf = "counter_stance"; def.rfT = 30; hurt(g, def, att, 13, { stun: 14, hitstop: 5, runeFx: 1 }); return; } // 反擊架勢: negate + counter
   if (d >= def.hp && def.minors && def.minors.includes("laststand") && !def.shield1) { def.shield1 = 1; d = Math.max(0, def.hp - 1); def.rf = "laststand"; def.rfT = 40; } // 不滅之盾: survive lethal once per round
   def.hp -= d; def.hitFlash = 6; def.atkBox = null; def.atkT = 0; def.cancelWin = 0; def.charging = 0; def.chargeT = 0; def.chainStage = 0; def.chainWin = 0; // 硬直 hitstun: getting hit interrupts your own attack outright
-  if (process.env.AC_DEBUG_DMG === "1" && att && att.kind === "ai" && def.kind === "human" && d >= 8) console.log(`[DMGDBG] base=${dmg} final=${d} attSeat=${att.i} attChar=${att.char} attMp=${Math.round(att.mp)} buff=${att.buffAtk > 0 ? 1 : 0} combo=${att.combo} chain=${att.chainStage} opts=${Object.keys(opts).join(",")}`);
   if (!opts.noStun && (def.stunGrace <= 0 || opts.unblock)) def.stun = Math.max(def.stun, opts.stun || 12);
   if (opts.launch && def.alive && !(def.block > 0 && !opts.unblock)) { def.vy = -11.5; def.onGround = false; } // 星龍拳 launch: straight UP into a juggle — vertical only, x never moves (zero-knockback rule kept); a blocked fist does not launch
   // *** NO KNOCKBACK — hits never move the victim (the game's core rule) ***
@@ -187,7 +186,7 @@ function aiInput(g, p) {
   const rr = r => r[0] + Math.floor(Math.random() * (r[1] - r[0] + 1));
   const inp = blankIn(); if (!p.alive) return inp;
   if (p.grabbedBy >= 0) return inp;
-  const A = p.ai || (p.ai = { think: 0, mode: "chase", blockT: 0, fleeT: 0, aCd: 0, sCd: 30, tCd: 60, hCd: 0, jCd: 0, lastX: p.x, stuckT: 0, wantMove: 0, lastHp: p.hp, hurtWin: 0, pauseT: 0, retreatT: 0, hits: 0, hitGoal: 2 + Math.floor(Math.random() * 2), tgtSeat: -1, tgtAnchorX: p.x, tgtIdleT: 0, lastTgtHp: -1, obsT: 0, probeT: 0, stillX: p.x, tgtStillT: 0 });
+  const A = p.ai || (p.ai = { think: 0, mode: "chase", blockT: 0, fleeT: 0, aCd: 0, sCd: 30, tCd: 60, hCd: 0, jCd: 0, lastX: p.x, stuckT: 0, wantMove: 0, lastHp: p.hp, hurtWin: 0, pauseT: 0, retreatT: 0, hits: 0, hitGoal: 2 + Math.floor(Math.random() * 2), tgtSeat: -1, tgtAnchorX: p.x, tgtIdleT: 0, lastTgtHp: -1, obsT: 0, probeT: 0, stillX: p.x, tgtStillT: 0, rangedHit: false });
   if (p.hp < A.lastHp) { A.hurtWin = Math.min(4, A.hurtWin + 1); A.lastHp = p.hp; }
   if (A.jCd > 0) A.jCd--;
   if (A.pauseT <= 0) for (const k of ["aCd", "sCd", "tCd", "hCd"]) if (A[k] > 0) A[k]--; // attack cooldowns hold during the post-hit pause, so a pause is a real gap
@@ -198,9 +197,10 @@ function aiInput(g, p) {
   // sparring tracking on the current target: a HP drop while I am in striking distance
   // counts as my landed hit -> pause, and back off after a short exchange (hitGoal hits).
   // Also watch whether a human target is standing still trying moves (mercy, weak only).
-  if (best.i !== A.tgtSeat) { A.tgtSeat = best.i; A.tgtAnchorX = best.x; A.tgtIdleT = 0; A.lastTgtHp = best.hp; A.stillX = best.x; A.tgtStillT = 0; }
+  if (best.i !== A.tgtSeat) { A.tgtSeat = best.i; A.tgtAnchorX = best.x; A.tgtIdleT = 0; A.lastTgtHp = best.hp; A.stillX = best.x; A.tgtStillT = 0; A.rangedHit = false; }
   else {
-    if (Math.abs(best.x - A.stillX) >= 10) { A.stillX = best.x; A.tgtStillT = 0; } else A.tgtStillT++; // movement-only stillness (attacks don't reset it): the no-shooting-a-still-partner rule below keys off this
+    if (Math.abs(best.x - A.stillX) >= 10) { A.stillX = best.x; A.tgtStillT = 0; A.rangedHit = false; } else A.tgtStillT++; // movement-only stillness (attacks don't reset it): the no-shooting-a-still-partner rule below keys off this
+    if (A.lastTgtHp >= 0 && best.hp < A.lastTgtHp && adx > c.range + 110) A.rangedHit = true; // a HP drop while I was out of melee reach means a ranged hit of mine landed on this target
     if (A.lastTgtHp >= 0 && best.hp < A.lastTgtHp && adx <= c.range + 110 && A.pauseT <= 0 && A.retreatT <= 0) {
       A.pauseT = rr(D.pause);
       if (A.pauseT > 0 && ++A.hits >= A.hitGoal) { A.retreatT = rr(D.retreat); A.hits = 0; A.hitGoal = 2 + Math.floor(Math.random() * 2); }
@@ -214,9 +214,10 @@ function aiInput(g, p) {
   const move = d => { if (d < 0) inp.l = 1; else if (d > 0) inp.r = 1; A.wantMove = 1; };
   const will = () => Math.random() < D.will;
   const pressJ = () => { if (A.jCd <= 0) { inp.j = 1; A.jCd = D.jCd; } };
-  const pressA = () => { if (A.aCd <= 0) { if (!will()) { A.aCd = rr(D.hes); return; } inp.a = 1; A.aCd = rr(D.aCd); } };
+  const pressA = force => { if (A.aCd <= 0) { if (!force && !will()) { A.aCd = rr(D.hes); return; } inp.a = 1; A.aCd = rr(D.aCd); } };
   const pressH = () => { if (A.hCd <= 0) { if (!will()) { A.hCd = rr(D.hes); return; } inp.h = 1; A.hCd = rr(D.hCd); } };
-  const pressS = () => { if (A.sCd <= 0) { if (D.mercy && best.kind === "human" && A.tgtStillT >= 60) return; // sparring: never shoot a partner who is standing still — a stationary target eats a whole projectile fan (probe evidence: 15 hits / 75 dmg in 26 s); casts resume the moment they move
+  const pressS = () => { if (A.sCd <= 0) { if (p.mp < 17) return; // special() cannot cast below 17 MP — pressing anyway would burn the long sCd on a whiff and drift the first real cast minutes out (npcai case2 evidence)
+    if (D.mercy && best.kind === "human" && A.tgtStillT >= 60 && A.rangedHit) return; // sparring: after one ranged hit on a partner who is standing still, stop shooting — a stationary target eats whole projectile fans (probe evidence: 15 hits / 75 dmg in 26 s); the first hit stays allowed (a caster must still show its casts), and shooting resumes the moment the target moves
     if (!will()) { A.sCd = rr(D.hes); return; } inp.s = 1; A.sCd = rr(D.sCd); } };
   const pressT = () => { if (!D.techOK) return; if (A.tCd <= 0) { if (!will()) { A.tCd = rr(D.hes); return; } inp.t = 1; A.tCd = rr(D.tCd); } };
   // recovery: airborne beyond the stage footprint -> steer home, jump while falling
@@ -248,11 +249,16 @@ function aiInput(g, p) {
     let engD = 1e9;
     for (const q of g.players) if (q !== p && q.kind === "ai" && q.alive && q.ai && q.ai.tgtSeat === best.i) engD = Math.min(engD, Math.abs(q.x - best.x));
     if (engD < 160 && engD < adx) { if (adx < 260) move(-dir); return inp; }
-    if (A.tgtIdleT >= 240) { // observe mode: hold ~220px, probe once in a while, never swarm
+    if (A.tgtStillT >= 240) { // observe mode: hold ~220px, probe once in a while, never swarm. Trigger is stillness (no movement for 240t), NOT attack-idleness: a practising human DOES press attacks while standing in one spot — keying off movement matches the actual use case (probe evidence: attack-idle mercy covered only ~20% of a practise session)
+      if (p.char === 2) { // mage observes differently: casting IS her basic pattern, so she keeps her (weak) cast cadence from observe distance — pressS self-gates via sCd/will, and the still-target block stops her after the first landed bolt, so a still partner still only eats one
+        if (adx > 245) move(dir); else if (adx < 195) move(-dir);
+        pressS();
+        return inp;
+      }
       if (A.probeT > 0) {
         A.probeT--;
         move(dir);
-        if (p.char !== 2 && adx <= c.range * 0.9 + 6 && Math.abs(dy) < 56) { pressA(); if (A.aCd > 0) A.probeT = 0; }
+        if (p.char !== 2 && adx <= c.range * 0.9 + 6 && Math.abs(dy) < 56) { pressA(true); if (A.aCd > 0) A.probeT = 0; } // the probe IS the decided strike — it bypasses the will roll (a probe that hesitates is just standing there)
         return inp;
       }
       if (adx > 245) move(dir); else if (adx < 195) move(-dir);
@@ -295,14 +301,7 @@ function aiInput(g, p) {
 
 function edge(p, inp, k) { const was = p.prevIn[k] ? 1 : 0; return inp[k] && !was; }
 
-function motionSig(p, dir) { // down then forward (dir=1, 波動) or down then back (dir=-1, 逆波動) in recent inputs
-  let sawD = false;
-  for (const fr of p.hist) { if (fr.d) sawD = true; else if (sawD && (dir > 0 ? fr.f : fr.bk)) return true; }
-  return false;
-}
-function motionDD(p) { let prev = 0, n = 0; for (const fr of p.hist) { if (fr.d && !prev) n++; prev = fr.d; } return n >= 2; } // down,down — the 超必殺 motion
-function signature(g, p, D, cost) { // 招牌必殺 (down,fwd,special): stronger, character-specific
-  if (process.env.AC_DEBUG_DMG === "1") console.log(`[SIGDBG] signature char=${p.char} kind=${p.kind} D=${D} mp=${Math.round(p.mp)}`);
+function signature(g, p, D, cost) { // 招牌必殺 (⭐ single press): stronger, character-specific
   faceNearest(g, p); p.mp -= cost; if (p.minors.includes("phase")) p.phaseT = 120;
   if (p.char === 0) { g.projs.push({ x: p.x + p.w / 2 + p.face * 24, y: p.y + 16, vx: p.face * 10, owner: p.i, dmg: Math.round(17 * D), life: 70, heavy: 1 }); }
   else if (p.char === 1) { const from = p.x; p.x += p.face * (D > 1.2 ? 380 : 300); clampX(p); for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x > from && q.x < p.x) || (p.face < 0 && q.x < from && q.x > p.x)) && Math.abs(q.y - p.y) < 50) hurt(g, p, q, Math.round(16 * D), { stun: 16 }); }
@@ -310,8 +309,7 @@ function signature(g, p, D, cost) { // 招牌必殺 (down,fwd,special): stronger
   else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < (D > 1 ? 260 : 200) && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(14 * D), { stun: 18, hitstop: 8 }); }
   p.atkT = 10; return true;
 }
-function signature2(g, p, D, cost) { // 逆波動必殺 (down,back,special): the other signature
-  if (process.env.AC_DEBUG_DMG === "1") console.log(`[SIGDBG] signature2 char=${p.char} kind=${p.kind} D=${D} mp=${Math.round(p.mp)}`);
+function signature2(g, p, D, cost) { // 逆招牌必殺 (direction+⭐): the other signature
   if (p.char === 1) { // assassin: blink behind the nearest enemy and strike
     let best = null, bd = 1e9; for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } }
     if (!best || bd > 430) return false;
@@ -468,7 +466,6 @@ function stepGame(g, inputFor) {
     let inp = inputFor(p); const c = CHARS[p.char];
     if (p.frz) { inp = Object.assign({}, inp, p.frz); p.frz = null; } // B-1: replay anything pressed during hitstop
     if (p.alive && p.onGround && p.stun <= 0) faceNearest(g, p); // fighters always face their opponent; forward/back are opponent-relative
-    p.hist.push({ d: inp.d ? 1 : 0, f: ((inp.r && p.face > 0) || (inp.l && p.face < 0)) ? 1 : 0, bk: ((inp.l && p.face > 0) || (inp.r && p.face < 0)) ? 1 : 0 }); if (p.hist.length > 48) p.hist.shift();
     if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) { p.stun--; if (!p.stun) p.stunGrace = 25; } if (p.stunGrace > 0) p.stunGrace--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--; if (p.dropT > 0) p.dropT--; if (p.techCd > 0) p.techCd--; if (p.skillCd > 0) p.skillCd--; if (p.slowT > 0) p.slowT--; if (p.dragonT > 0) p.dragonT--; if (p.armT > 0) p.armT--; if (p.haste > 0) p.haste--;
     if (p.dodge === 13 && p.minors.includes("windwalk")) p.windT = 90; // 疾風步: speed after a dodge roll
     if (p.windT > 0) p.windT--; if (p.phaseT > 0) p.phaseT--; if (p.invisT > 0) p.invisT--; if (p.counterT > 0) p.counterT--; if (p.berserkT > 0) p.berserkT--;
@@ -497,7 +494,7 @@ function stepGame(g, inputFor) {
     if (edge(p, inp, "t")) { p.bufT = 11; p.bufD = (inp.d && p.onGround) ? 1 : 0; } // skill-key press buffer: 11 ticks stored, capture tick consumes one decrement -> true 10-tick (~167ms) window AFTER the player can act again (bufT does not decay during stun, so a press made mid-stun is held for the rest of the stun plus the window): a press eaten by stun/cooldown is remembered, not lost
     if (p.stun <= 0) {
       const sp = c.speed * (p.block > 0 || p.charging ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1) * (p.haste > 0 ? 1.3 : 1) * (p.slowT > 0 ? 0.55 : 1) * (p.windT > 0 ? 1.18 : 1) * (p.phaseT > 0 ? 1.12 : 1) * (p.berserkT > 0 ? 1.2 : 1); // shadow-wave slow + rune speed windows
-      if (inp.d && p.onGround) { p.vx = 0; } // crouch: rooted, sets up sweep / 波動 motion
+      if (inp.d && p.onGround) { p.vx = 0; } // crouch: rooted, sets up the sweep
       else if (inp.l) { p.vx = -sp; p.face = -1; } else if (inp.r) { p.vx = sp; p.face = 1; } else p.vx *= 0.6;
       if (p.dodge > 0 && p.onGround) p.vx = (p.dodgeDir || p.face) * 7.5; // dodge roll speed
       if (p.diveT > 0) p.vx = p.face * 9.2; // 夜鴉俯衝 keeps its arc speed against input decay
@@ -581,18 +578,9 @@ function stepGame(g, inputFor) {
         else if (p.techCd <= 0 && p.mp >= (p.char === 2 ? 12 : 17)) { tech2(g, p); p.bufT = 0; }
         if (p.bufT > 0) p.bufT--;
       }
-      const aiSigBlocked = p.kind === "ai" && !AI_DIFF[AI_LEVEL].sigOK; // sparring NPCs (weak/mid) never fire signatures: their S presses mean projectiles, but the →+K / motion shortcuts would otherwise hijack them (probe evidence: ~70% of NPC damage vs an idle human was accidental signatures)
-      if (edge(p, inp, "g")) { const t = aiSigBlocked ? null : tierOf(p.mp); if (t) signature(g, p, t.D, t.cost); } // one-press signature at whatever tier the gauge holds
-      if (edge(p, inp, "s") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; let done = false;
-        const fwdH = (inp.r && p.face > 0) || (inp.l && p.face < 0), bkH = (inp.l && p.face > 0) || (inp.r && p.face < 0);
-        const tS = aiSigBlocked ? null : tierOf(p.mp);
-        if (tS && (inp.d || fwdH)) done = signature(g, p, tS.D, tS.cost); // ↓+K or →+K: signature at the gauge's tier (1/3, 2/3 or full)
-        else if (tS && bkH) done = signature2(g, p, tS.D, tS.cost); // ←+K: reverse signature
-        else if (tS && motionDD(p)) done = signature(g, p, tS.D, tS.cost); // legacy motions still work
-        else if (tS && motionSig(p, 1)) done = signature(g, p, tS.D, tS.cost);
-        else if (tS && motionSig(p, -1)) done = signature2(g, p, tS.D, tS.cost);
-        if (!done) special(g, p);
-      }
+      const aiSigBlocked = p.kind === "ai" && !AI_DIFF[AI_LEVEL].sigOK; // sparring NPCs (weak/mid) never fire signatures (probe evidence: ~70% of NPC damage vs an idle human was accidental signatures via the old shortcuts)
+      if (edge(p, inp, "g")) { const t = aiSigBlocked ? null : tierOf(p.mp); if (t) { const dirH = inp.l || inp.r || inp.d || inp.j; let done = false; if (dirH) done = signature2(g, p, t.D, t.cost); if (!done) signature(g, p, t.D, t.cost); } } // ⭐ = signature, direction+⭐ = reverse signature — the ONLY signature inputs (no motions/sequences, BOSS no-搓招 rule 2026-12-26); nothing else may steal the ⭐ press
+      if (edge(p, inp, "s") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; special(g, p); } // ✴ is purely the projectile/special key now
     } else p.vx *= 0.5;
     p.prevIn = Object.assign({}, inp);
     p.vy += GRAV; if (p.vy > 16) p.vy = 16;
@@ -611,7 +599,6 @@ function stepGame(g, inputFor) {
     if (pr.kind !== "qi" && pr.kind !== "beam" && !pr.sky && pr.life > 0) for (let pi = 1; pi < PLATS.length; pi++) { if (pi === g.platGone) continue; const pl = PLATS[pi]; if (pr.x > pl.x - 4 && pr.x < pl.x + pl.w + 4 && pr.y > pl.y - 8 && pr.y < pl.y + pl.h + 4) { if (pr.blast && pr.stuck === undefined) { pr.stuck = 48; pr.vx = 0; pr.vy = 0; pr.grav = 0; pr.y = pl.y - 6; } else if (!pr.blast) pr.life = 0; break; } } // blast kunai sticks into the platform instead of dying projectiles die on platforms (QA general); the ground wave rides the floor and is exempt
     for (const q of g.players) if (pr.kind !== "beam" && q.alive && q.i !== pr.owner && !(pr.hitSet && pr.hitSet.has(q.i)) && Math.abs(q.x + q.w / 2 - pr.x) < 30 && Math.abs(q.y + q.h / 2 - pr.y) < 36) { const att = g.players.find(x => x.i === pr.owner);
       const hpPre = q.hp;
-      if (process.env.AC_DEBUG_DMG === "1" && q.kind === "human" && pr.dmg >= 4) console.log(`[PRJDBG] kind=${pr.kind} dmg=${pr.dmg} owner=${pr.owner} heavy=${pr.heavy || 0}`);
       if (pr.blast) { if (pr.stuck === undefined) { pr.stuck = 48; pr.vx = 0; pr.vy = 0; pr.grav = 0; } } // 爆裂苦無 sticks to whatever it touches; the fuse does the rest
       else if (pr.kind === "shuriken") hurt(g, att, q, pr.dmg, { stun: 8, hitstop: 3, proj: 1 }); // small stun: the assassin dashes in behind it
       else if (pr.kind === "shadow" && pr.plain) hurt(g, att, q, pr.dmg, { stun: 12, hitstop: 4, proj: 1 }); // 影波衝: the short one — no burst, no slow
