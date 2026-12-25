@@ -803,9 +803,9 @@ function handleServerMsg(m,code){
    if(mode==="server"&&state!=="fight")netEl.textContent="🏠 房內真人 "+m.players.length+"/4（P"+m.players.map(p=>p.seat+1).join("、P")+"）"+(mySlot===srvHostSeat?" — 撳「開始對戰」開打（至少2真人）":" — 等 Host 開局");
    showStartBtn(); }
  else if(m.type==="picks"){ if(m.phase==="runes"&&!isSpectator&&mySlot>=0){ loPicked=m.picked||[]; const panelOpen=document.getElementById("loPanel").style.display==="flex";
-   if(!panelOpen)openLoadout("match",m.def,m.mine); // never reset an in-progress selection on later updates
+   if(!panelOpen&&!loDone)openLoadout("match",m.def,m.mine); // never reset an in-progress selection on later updates; never reopen after ✔
    const lt=document.getElementById("loTimer"); if(lt)lt.textContent="⏱ "+Math.ceil((m.runeT||0)/60)+" 秒"; } }
- else if(m.type==="started"){ state="fight"; closeLoadout(); syncCharBtn(); introT=100; lastHpMap={}; snapBuf=[]; pendingInputs=[]; mySeq=0; netEl.textContent="🚀 開打！（Server 計晒血量/攻擊，client 改唔到）"; showStartBtn(); }
+ else if(m.type==="started"){ state="fight"; loDone=false; closeLoadout(); syncCharBtn(); introT=100; lastHpMap={}; snapBuf=[]; pendingInputs=[]; mySeq=0; netEl.textContent="🚀 開打！（Server 計晒血量/攻擊，client 改唔到）"; showStartBtn(); }
  else if(m.type==="pong"){ const ms=Date.now()-m.t; const pe=document.getElementById("pingEl"); if(pe)pe.textContent="📶 "+ms+" ms"; }
  else if(m.type==="state"){ if(m.shk)shake=Math.max(shake,9); for(const sp of m.players){ if(sp.dr&&!lastDrMap[sp.seat]){ lastDrMap[sp.seat]=1; try{SFX.rise();}catch(e){} } if(!sp.dr)lastDrMap[sp.seat]=0; const prev=lastHpMap[sp.seat]; if(prev!==undefined&&sp.hp<prev){ const rp=players.find(x=>x.i===sp.seat); if(rp)spawnDmgFx(rp,prev-sp.hp); const drop=prev-sp.hp; if(sp.seat===mySlot)buzzForDmg(drop,sp.hp<=0); else { const meP=players.find(x=>x.i===mySlot); if(meP&&meP.atkT>0)buzzForDmg(drop,sp.hp<=0); } if(drop>=18)shake=Math.max(shake,10); else if(drop>=10)shake=Math.max(shake,6); else if(drop>=5)shake=Math.max(shake,3); if(drop>=10){ try{SFX.hitH();}catch(e){} } else { try{SFX.hit();}catch(e){} } if(sp.hp<=0&&prev>0){ shake=13; if(rp)punchZoom(1.3,rp.x+rp.w/2,rp.y+rp.h/2,42); } } lastHpMap[sp.seat]=sp.hp;
   const pm=lastMpMap[sp.seat]; if(pm!==undefined&&sp.mp<pm-20){ const spent=pm-sp.mp; const rp=players.find(x=>x.i===sp.seat);
@@ -1000,7 +1000,8 @@ const KEY_TREE={}; for(const k of KEYSTONES)KEY_TREE[k[0]]=k[4];
 const MINOR_TREE_C={}; for(const t in MINORS)for(const mn of MINORS[t])MINOR_TREE_C[mn[0]]=t;
 const RUNE_GLYPH={}; for(const k of KEYSTONES)RUNE_GLYPH[k[0]]=k[1]; for(const t in MINORS)for(const mn of MINORS[t])RUNE_GLYPH[mn[0]]=mn[1]; RUNE_GLYPH.counter_stance="🪞";
 const DEFR_C=[{k:"conqueror",m:["lethal_tempo","pierce","bloodtaste"]},{k:"electrocute",m:["relentless","shadowstep","manaflow"]},{k:"comet",m:["manaflow","slowburn","shadowstep"]},{k:"grasp",m:["lowguard","laststand","pierce"]}];
-let loSel=null, loMode="preset", loPicked=[];
+let loSel=null, loMode="preset", loPicked=[], loDone=false;
+function loSync(){ if(loMode!=="match"){ sendLoadout(); return; } const st=document.getElementById("loStatus"); if(st)st.textContent="🎛️ 配裝階段：揀好㩒「✔ 完成」先計交（而家未交）"; }
 function loDefSkills(ch){ const S=SKILL_INFO[ch]; return { t2:S.t2[0][0], s3:S.s3[0][0], pj:S.pj[0][0] }; }
 function loRunesValid(){ if(!loSel||!loSel.k||loSel.m.length!==3)return false; const kt=KEY_TREE[loSel.k]; return loSel.m.filter(x=>MINOR_TREE_C[x]===kt).length===2; }
 function sendLoadout(){ if(!sio||!loSel)return;
@@ -1011,25 +1012,25 @@ function renderLoadout(){ if(!loSel)return; const S=SKILL_INFO[myChar];
  const sk=document.getElementById("loSkills"); sk.innerHTML="";
  for(const slot of ["t2","s3","pj"]){ const lab=document.createElement("div"); lab.className="loLab"; lab.textContent=slot==="t2"?"招式2（I）":slot==="s3"?"技能3（↓+I）":"投射（K）"; sk.appendChild(lab);
   const row=document.createElement("div"); row.className="loRow";
-  for(const o of S[slot]){ const b=document.createElement("button"); b.className="loOpt"+(loSel[slot]===o[0]?" sel":""); b.innerHTML=o[1]+" "+o[2]+"<small>"+o[3]+"</small>"; b.onclick=()=>{ loSel[slot]=o[0]; renderLoadout(); sendLoadout(); }; row.appendChild(b); }
+  for(const o of S[slot]){ const b=document.createElement("button"); b.className="loOpt"+(loSel[slot]===o[0]?" sel":""); b.innerHTML=o[1]+" "+o[2]+"<small>"+o[3]+"</small>"; b.onclick=()=>{ loSel[slot]=o[0]; renderLoadout(); loSync(); }; row.appendChild(b); }
   sk.appendChild(row); }
  const kk=document.getElementById("loKeys"); kk.innerHTML=""; const krow=document.createElement("div"); krow.className="loRow";
- for(const k of KEYSTONES){ const b=document.createElement("button"); b.className="loOpt"+(loSel.k===k[0]?" sel":""); b.innerHTML=k[1]+" "+k[2]+"<small>"+k[3]+"</small>"; b.onclick=()=>{ loSel.k=k[0]; const kt=k[4]; let inT=0,out=0; loSel.m=loSel.m.filter(id=>{ const t=MINOR_TREE_C[id]; if(t===kt){ if(inT>=2)return false; inT++; return true; } if(out>=1)return false; out++; return true; }); renderLoadout(); sendLoadout(); }; krow.appendChild(b); }
+ for(const k of KEYSTONES){ const b=document.createElement("button"); b.className="loOpt"+(loSel.k===k[0]?" sel":""); b.innerHTML=k[1]+" "+k[2]+"<small>"+k[3]+"</small>"; b.onclick=()=>{ loSel.k=k[0]; const kt=k[4]; let inT=0,out=0; loSel.m=loSel.m.filter(id=>{ const t=MINOR_TREE_C[id]; if(t===kt){ if(inT>=2)return false; inT++; return true; } if(out>=1)return false; out++; return true; }); renderLoadout(); loSync(); }; krow.appendChild(b); }
  kk.appendChild(krow);
  const mm=document.getElementById("loMinors"); mm.innerHTML="";
  for(const t in MINORS){ const lab=document.createElement("div"); lab.className="loLab"; lab.textContent={precision:"精密",domination:"主宰",sorcery:"巫術",resolve:"堅決"}[t]; mm.appendChild(lab);
   const row=document.createElement("div"); row.className="loRow";
   for(const mn of MINORS[t]){ const b=document.createElement("button"); b.className="loOpt"+(loSel.m.includes(mn[0])?" sel":""); b.innerHTML=mn[1]+" "+mn[2]+"<small>"+mn[3]+"</small>";
-   b.onclick=()=>{ const m=loSel.m, ix=m.indexOf(mn[0]); if(ix>=0)m.splice(ix,1); else { if(m.length>=3){ const kt=KEY_TREE[loSel.k]; const same=m.filter(x=>MINOR_TREE_C[x]===t); const over=t===kt?m.filter(x=>MINOR_TREE_C[x]===kt):m.filter(x=>MINOR_TREE_C[x]!==kt); const victim=(t===kt&&over.length>=2)?over[0]:(t!==kt&&over.length>=1)?over[0]:m[0]; m.splice(m.indexOf(victim),1); } m.push(mn[0]); } renderLoadout(); sendLoadout(); };
+   b.onclick=()=>{ const m=loSel.m, ix=m.indexOf(mn[0]); if(ix>=0)m.splice(ix,1); else { if(m.length>=3){ const kt=KEY_TREE[loSel.k]; const same=m.filter(x=>MINOR_TREE_C[x]===t); const over=t===kt?m.filter(x=>MINOR_TREE_C[x]===kt):m.filter(x=>MINOR_TREE_C[x]!==kt); const victim=(t===kt&&over.length>=2)?over[0]:(t!==kt&&over.length>=1)?over[0]:m[0]; m.splice(m.indexOf(victim),1); } m.push(mn[0]); } renderLoadout(); loSync(); };
    row.appendChild(b); }
   mm.appendChild(row); } }
 function openLoadout(md,def,mine){ loMode=md||"preset"; const d=def?{ t2:def.t2, s3:def.s3, pj:def.pj, k:def.k, m:def.m.slice() }:{ ...loDefSkills(myChar), k:DEFR_C[myChar].k, m:DEFR_C[myChar].m.slice() };
  loSel=mine&&mine.skills?{ t2:mine.skills.t2, s3:mine.skills.s3, pj:mine.skills.pj, k:mine.runes?mine.runes.k:d.k, m:mine.runes?mine.runes.m.slice():d.m.slice() }:d;
- document.getElementById("loPanel").style.display="flex"; renderLoadout(); sendLoadout(); }
+ document.getElementById("loPanel").style.display="flex"; renderLoadout(); loSync(); }
 function closeLoadout(){ document.getElementById("loPanel").style.display="none"; }
 document.getElementById("btnLoadout").onclick=()=>openLoadout("preset",null,null);
-document.getElementById("btnLoClose").onclick=()=>closeLoadout();
-document.getElementById("btnLoDefault").onclick=()=>{ loSel={ ...loDefSkills(myChar), k:DEFR_C[myChar].k, m:DEFR_C[myChar].m.slice() }; renderLoadout(); sendLoadout(); };
+document.getElementById("btnLoClose").onclick=()=>{ if(loMode==="match"&&!loDone){ sendLoadout(); loDone=true; } closeLoadout(); };
+document.getElementById("btnLoDefault").onclick=()=>{ loSel={ ...loDefSkills(myChar), k:DEFR_C[myChar].k, m:DEFR_C[myChar].m.slice() }; renderLoadout(); loSync(); };
 document.getElementById("btnHost").onclick=()=>{ const code=genCode(); myRoomCode=code; document.getElementById("roomCode").value=code; connect(code,true); };
 document.getElementById("btnInvite").onclick=()=>{
  if(!myRoomCode){ netEl.textContent="開咗房先有連結 — 撳「開房」先"; return; }
