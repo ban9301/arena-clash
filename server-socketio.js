@@ -20,17 +20,37 @@ const CHARS = [
 const PLATS = [ {x:0,y:FLOOR,w:W,h:70}, {x:180,y:368,w:368,h:16}, {x:976,y:368,w:448,h:16}, {x:1852,y:368,w:368,h:16}, {x:470,y:292,w:360,h:16}, {x:1570,y:292,w:360,h:16}, {x:760,y:232,w:200,h:16}, {x:1440,y:232,w:200,h:16}, {x:990,y:232,w:420,h:16} ];
 const SPAWN = [250, 800, 1550, 2100];
 const CRUMBLE_IDX = 4; // the mid-left tier-2 platform gives way late in the round
+// ---- runes + skill loadout (BOSS spec 2026-12-25): server-authoritative, chosen in the loadout phase ----
+const RUNE_TREES = { conqueror: "precision", electrocute: "domination", comet: "sorcery", grasp: "resolve" };
+const MINOR_TREE = { lethal_tempo: "precision", pierce: "precision", windwalk: "precision", shadowstep: "domination", relentless: "domination", bloodtaste: "domination", slowburn: "sorcery", manaflow: "sorcery", phase: "sorcery", laststand: "resolve", lowguard: "resolve", regen: "resolve" };
+const SKILL_POOLS = [
+  { t2: ["whirlwind", "rising_slash", "shield_charge"], s3: ["charge_slash", "holy_slash", "counter_stance"], pj: ["sword", "great_wave", "light_spear"] },
+  { t2: ["shadow_clone", "smoke_bomb", "chain_kick"], s3: ["backstab", "shadow_prison", "poison_blade"], pj: ["shuriken", "kunai_rain", "poison_dart"] },
+  { t2: ["frost_ring", "fire_wall", "teleport"], s3: ["meteor", "frost_prison", "thunder_storm"], pj: ["shadow", "ice_shard", "fireball"] },
+  { t2: ["roar", "hammer_spin", "stomp"], s3: ["roar_charge", "berserk", "mountain_slam"], pj: ["qi", "rock", "shockwave"] },
+];
+const DEF_RUNES = [
+  { k: "conqueror", m: ["lethal_tempo", "pierce", "bloodtaste"] },
+  { k: "electrocute", m: ["relentless", "shadowstep", "manaflow"] },
+  { k: "comet", m: ["manaflow", "slowburn", "shadowstep"] },
+  { k: "grasp", m: ["lowguard", "laststand", "pierce"] },
+];
+function defSkills(ch) { const P = SKILL_POOLS[ch]; return { t2: P.t2[0], s3: P.s3[0], pj: P.pj[0] }; }
+function validRunes(r) { if (!r || !RUNE_TREES[r.k] || !Array.isArray(r.m) || r.m.length !== 3 || new Set(r.m).size !== 3) return false; const t = RUNE_TREES[r.k]; let inT = 0; for (const id of r.m) { if (!MINOR_TREE[id]) return false; if (MINOR_TREE[id] === t) inT++; } return inT === 2; }
+function validSkills(ch, s) { if (!s) return false; const P = SKILL_POOLS[ch]; return P.t2.includes(s.t2) && P.s3.includes(s.s3) && P.pj.includes(s.pj); }
+function applyPicks(pl, runes, skills) { pl.loadout = skills || defSkills(pl.char); const r = runes || DEF_RUNES[pl.char]; pl.runes = r; pl.rk = r.k; pl.minors = r.m.slice(); }
 const blankIn = () => ({ l:0, r:0, j:0, a:0, s:0, b:0, h:0, d:0, t:0, g:0, v:0 });
 
 function mkPlayer(seat, kind, char) {
   const ci = (char === undefined ? seat : char), c = CHARS[ci];
   return { i: seat, char: ci, kind, x: SPAWN[seat], y: FLOOR - 46, w: 34, h: 46, vx: 0, vy: 0,
     face: seat < 2 ? 1 : -1, hp: c.hp, maxhp: c.hp, mp: 0, alive: true, onGround: false, jumps: c.jumps,
-    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, skillCd: 0, slowT: 0, dragonT: 0, armT: 0, haste: 0, atkBox: null, stunGrace: 0, dodgeDir: 1, dropT: 0, chargeT: 0, charging: 0, tapL: -99, tapR: -99, dHold: 0, prevIn: blankIn() };
+    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, skillCd: 0, slowT: 0, dragonT: 0, armT: 0, haste: 0,
+    loadout: null, runes: null, rk: "", minors: [], conq: 0, conqT: 0, elec: {}, cometCd: 0, graspT: 0, shield1: 0, invisT: 0, counterT: 0, poisonNext: 0, poisonNextT: 0, poisonSrc: -1, poisonT: 0, poisonTick: 0, berserkT: 0, slamPend: 0, rf: "", rfT: 0, phaseT: 0, windT: 0, atkBox: null, stunGrace: 0, dodgeDir: 1, dropT: 0, chargeT: 0, charging: 0, tapL: -99, tapR: -99, dHold: 0, prevIn: blankIn() };
 }
 function clampX(p) { p.x = Math.max(0, Math.min(W - p.w, p.x)); }
 function createGame(participants) {
-  return { players: participants.map(pt => mkPlayer(pt.seat, pt.kind, pt.char)), projs: [], items: [], itemT: 240, timer: process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60, hitstop: 0, winner: -1, over: false, round: 1, wins: {}, shrunk: false, tick: 0, roundTicks: process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60, roundEndT: 0, roundWinner: -1, roundReason: "", pendingEnd: null, shakeT: 0, platGone: -1, platWarn: -1 };
+  return { players: participants.map(pt => { const pl = mkPlayer(pt.seat, pt.kind, pt.char); applyPicks(pl, pt.runes, pt.skills); return pl; }), projs: [], meteors: [], zones: [], items: [], itemT: 240, timer: process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60, hitstop: 0, winner: -1, over: false, round: 1, wins: {}, shrunk: false, tick: 0, roundTicks: process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60, roundEndT: 0, roundWinner: -1, roundReason: "", pendingEnd: null, shakeT: 0, platGone: -1, platWarn: -1 };
 }
 const TEST_ITEMS = process.env.AC_TEST_ITEMS === "1"; // test hook: deterministic item spawns (never set in production)
 function hurt(g, att, def, dmg, opts) {
@@ -41,12 +61,38 @@ function hurt(g, att, def, dmg, opts) {
   if (def.block > 0 && !opts.unblock) { d = Math.round(d * 0.2); def.mp = Math.min(100, def.mp + 4); }
   if (CHARS[def.char].armor) d = Math.round(d * (1 - CHARS[def.char].armor));
   if (def.armT > 0) d = Math.round(d * 0.5); // super-armour window (brute charges): half damage, no interrupt
+  // ---- rune modifiers (hurt() is the single damage choke point) ----
+  if (att && att.minors && att.minors.length) {
+    if (att.rk === "conqueror" && att.conq > 0) d = Math.round(d * (1 + 0.03 * att.conq));
+    if (att.berserkT > 0) d = Math.round(d * 1.3);
+    if (att.minors.includes("pierce") && CHARS[def.char].hp >= 120) d = Math.round(d * 1.12); // 破甲鋒: anti-tank
+    if (att.minors.includes("slowburn") && def.slowT > 0) d = Math.round(d * 1.08);
+  }
+  if (def.minors && def.minors.length) {
+    if (opts.proj && def.minors.includes("shadowstep")) d = Math.round(d * 0.82); // 影步: anti-projectile
+    if (def.minors.includes("lowguard") && def.hp < CHARS[def.char].hp * 0.35) d = Math.round(d * 0.88);
+  }
+  if (def.berserkT > 0) d = Math.round(d * 1.15); // 狂暴's price
+  if (att && att.rk === "grasp" && opts.melee && att.graspT >= 240 && att !== def) { d += 8; att.graspT = 0; att.hp = Math.min(CHARS[att.char].hp, att.hp + 6); att.rf = "grasp"; att.rfT = 30; } // 不滅之握
+  if (def.counterT > 0 && !opts.proj && att && att !== def) { def.counterT = 0; def.rf = "counter_stance"; def.rfT = 30; hurt(g, def, att, 13, { stun: 14, hitstop: 5, runeFx: 1 }); return; } // 反擊架勢: negate + counter
+  if (d >= def.hp && def.minors && def.minors.includes("laststand") && !def.shield1) { def.shield1 = 1; d = Math.max(0, def.hp - 1); def.rf = "laststand"; def.rfT = 40; } // 不滅之盾: survive lethal once per round
   def.hp -= d; def.hitFlash = 6; def.atkBox = null; def.atkT = 0; def.cancelWin = 0; def.charging = 0; def.chargeT = 0; // 硬直 hitstun: getting hit interrupts your own attack outright
   if (!opts.noStun && (def.stunGrace <= 0 || opts.unblock)) def.stun = Math.max(def.stun, opts.stun || 12);
   if (opts.launch && def.alive && !(def.block > 0 && !opts.unblock)) { def.vy = -11.5; def.onGround = false; } // 星龍拳 launch: straight UP into a juggle — vertical only, x never moves (zero-knockback rule kept); a blocked fist does not launch
   // *** NO KNOCKBACK — hits never move the victim (the game's core rule) ***
   att.mp = Math.min(100, att.mp + (opts.mpGain || 8)); att.combo++; att.comboT = 50; att.cancelWin = 40; // cancel window: a connected hit can chain straight into the next move
   g.hitstop = Math.max(g.hitstop, opts.hitstop || 4);
+  // ---- rune on-hit triggers (runeFx hits — electrocute bonus, counters, poison ticks — never chain further) ----
+  if (!opts.runeFx && att.minors && d > 0) {
+    if (att.rk === "conqueror") { att.conq = Math.min(6, att.conq + 1); att.conqT = 180; if (att.conq >= 6) att.hp = Math.min(CHARS[att.char].hp, att.hp + 2); }
+    if (att.rk === "electrocute" && def.alive) { const e = att.elec[def.i] || (att.elec[def.i] = { n: 0, t: 0, cd: 0 });
+      if (e.cd <= 0) { if (e.t <= 0) e.n = 0; e.n++; e.t = 150;
+        if (e.n >= 3) { e.n = 0; e.cd = 1200; att.rf = "electrocute"; att.rfT = 30; hurt(g, att, def, 12, { stun: 8, hitstop: 5, runeFx: 1 }); } } }
+    if (att.minors.includes("bloodtaste") && d >= 8) att.hp = Math.min(CHARS[att.char].hp, att.hp + Math.min(3, Math.max(1, Math.round(d * 0.06))));
+    if (opts.proj && att.minors.includes("manaflow")) att.mp = Math.min(100, att.mp + 4);
+    if (opts.proj && att.rk === "comet" && att.cometCd <= 0 && def.alive) { g.meteors.push({ x: def.x + def.w / 2, y: def.y + def.h / 2, t: 30, owner: att.i, dmg: 8, r: 70 }); att.cometCd = 480; att.rf = "comet"; att.rfT = 30; }
+    if (opts.melee && att.poisonNext) { att.poisonNext = 0; def.poisonSrc = att.i; def.poisonT = 240; def.poisonTick = 0; }
+  }
   if (def.hp <= 0) { def.hp = 0; def.alive = false; checkEnd(g); }
 }
 function melee(g, p) {
@@ -65,23 +111,32 @@ function stepBox(g, p) { // an attack's hitbox lives for a few ticks (active fra
     const inX = b.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range + 16) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range - 16);
     const dyC = (q.y + q.h / 2) - (p.y + p.h / 2);
     const inY = b.yMode === 1 ? (dyC < 40 && dyC > -115) : b.yMode === 2 ? (dyC > -40 && dyC < 115) : Math.abs(dyC) < 62;
-    if (inX && inY) { b.hit.add(q.i); hurt(g, p, q, b.dmg, { stun: b.stun, hitstop: b.hs, unblock: b.unb, launch: b.launch }); }
+    if (inX && inY) { b.hit.add(q.i); hurt(g, p, q, b.dmg, { stun: b.stun, hitstop: b.hs, unblock: b.unb, launch: b.launch, melee: 1 }); }
   }
 }
 function faceNearest(g, p) { let best = null, bd = 1e9; for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } } if (best) p.face = best.x > p.x ? 1 : -1; }
-function special(g, p) { // 特殊技: every character fires a DIFFERENT projectile (Leung: 波動/飛鏢/飛劍/石頭)
+function special(g, p) { // 特殊技 (K): the projectile comes from the player's LOADOUT pick (3 per character)
   const c = CHARS[p.char], ult = p.mp >= 100;
   if (p.mp < 17) return; faceNearest(g, p); p.mp -= ult ? 100 : 17; const D = ult ? 2 : 1; p.atkT = 8;
-  const ox = p.x + p.w / 2 + p.face * 24, oy = p.y + 16;
-  if (p.char === 0) { // knight: flying sword(s)
-    g.projs.push({ x: ox, y: oy, vx: p.face * 12, vy: 0, grav: 0, owner: p.i, dmg: Math.round(10 * D), life: 62, kind: "sword" });
-    if (ult) { g.projs.push({ x: ox, y: oy - 14, vx: p.face * 12, vy: -1.1, grav: 0, owner: p.i, dmg: 14, life: 62, kind: "sword" }); g.projs.push({ x: ox, y: oy + 22, vx: p.face * 12, vy: 1.1, grav: 0, owner: p.i, dmg: 14, life: 62, kind: "sword" }); }
-  } else if (p.char === 1) { // assassin: 手裏劍 shuriken — a fan of three spinning stars (small stun, made for dashing in after)
-    for (const dv of [-1.6, 0, 1.6]) g.projs.push({ x: ox, y: oy, vx: p.face * 13, vy: dv, grav: 0, owner: p.i, dmg: Math.round(5 * D) + (ult ? 3 : 0), life: 46, kind: "shuriken" });
-  } else if (p.char === 2) { // mage: 暗影波動 shadow wave — slow, huge, bursts on hit and slows
-    g.projs.push({ x: ox, y: oy + 2, vx: p.face * 6, vy: 0, grav: 0, owner: p.i, dmg: Math.round(12 * D), life: 100, heavy: 1, kind: "shadow" });
-  } else { // brute: 劍氣 ground wave — a shockwave that races along the floor
-    g.projs.push({ x: ox, y: p.y + p.h - 12, vx: p.face * 8.5, vy: 0, grav: 0, owner: p.i, dmg: Math.round(13 * D), life: 70, heavy: 1, kind: "qi" });
+  if (p.minors.includes("phase")) p.phaseT = 120;
+  const ox = p.x + p.w / 2 + p.face * 24, oy = p.y + 16, pj = p.loadout ? p.loadout.pj : defSkills(p.char).pj;
+  if (p.char === 0) {
+    if (pj === "great_wave") g.projs.push({ x: ox, y: oy, vx: p.face * 9.5, vy: 0, grav: 0, owner: p.i, dmg: Math.round(13 * D), life: 58, heavy: 1, kind: "sword" });
+    else if (pj === "light_spear") g.projs.push({ x: ox, y: oy, vx: p.face * 17, vy: 0, grav: 0, owner: p.i, dmg: Math.round(8 * D), life: 38, kind: "spear", pierce: 1 });
+    else { g.projs.push({ x: ox, y: oy, vx: p.face * 12, vy: 0, grav: 0, owner: p.i, dmg: Math.round(10 * D), life: 62, kind: "sword" });
+      if (ult) { g.projs.push({ x: ox, y: oy - 14, vx: p.face * 12, vy: -1.1, grav: 0, owner: p.i, dmg: 14, life: 62, kind: "sword" }); g.projs.push({ x: ox, y: oy + 22, vx: p.face * 12, vy: 1.1, grav: 0, owner: p.i, dmg: 14, life: 62, kind: "sword" }); } }
+  } else if (p.char === 1) {
+    if (pj === "kunai_rain") { for (let i = 0; i < 5; i++) g.projs.push({ x: ox, y: oy - 6, vx: p.face * (9 + i * 0.9), vy: -3.4 + i * 1.3, grav: 0.22, owner: p.i, dmg: Math.round(4 * D), life: 64, kind: "kunai" }); }
+    else if (pj === "poison_dart") g.projs.push({ x: ox, y: oy, vx: p.face * 12.5, vy: 0, grav: 0, owner: p.i, dmg: Math.round(5 * D), life: 52, kind: "dart", poison: 1 });
+    else for (const dv of [-1.6, 0, 1.6]) g.projs.push({ x: ox, y: oy, vx: p.face * 13, vy: dv, grav: 0, owner: p.i, dmg: Math.round(5 * D) + (ult ? 3 : 0), life: 46, kind: "shuriken" });
+  } else if (p.char === 2) {
+    if (pj === "ice_shard") g.projs.push({ x: ox, y: oy, vx: p.face * 13, vy: 0, grav: 0, owner: p.i, dmg: Math.round(8 * D), life: 46, kind: "ice" });
+    else if (pj === "fireball") g.projs.push({ x: ox, y: oy, vx: p.face * 9, vy: 0, grav: 0, owner: p.i, dmg: Math.round(12 * D), life: 56, heavy: 1, kind: "fire", burst: 62 });
+    else g.projs.push({ x: ox, y: oy + 2, vx: p.face * 6, vy: 0, grav: 0, owner: p.i, dmg: Math.round(12 * D), life: 100, heavy: 1, kind: "shadow" });
+  } else {
+    if (pj === "rock") g.projs.push({ x: ox, y: oy - 8, vx: p.face * 8, vy: -6, grav: 0.3, owner: p.i, dmg: Math.round(12 * D), life: 90, heavy: 1, kind: "rock" });
+    else if (pj === "shockwave") g.projs.push({ x: ox, y: oy + 4, vx: p.face * 12.5, vy: 0, grav: 0, owner: p.i, dmg: Math.round(9 * D), life: 44, kind: "shock", pierce: 1 });
+    else g.projs.push({ x: ox, y: p.y + p.h - 12, vx: p.face * 8.5, vy: 0, grav: 0, owner: p.i, dmg: Math.round(13 * D), life: 70, heavy: 1, kind: "qi" });
   }
 }
 function checkEnd(g) { // a KO ends the ROUND, not the match (first to 2 round wins)
@@ -89,9 +144,9 @@ function checkEnd(g) { // a KO ends the ROUND, not the match (first to 2 round w
   if (alive.length <= 1 && !g.over && !g.pendingEnd && g.roundEndT <= 0) g.pendingEnd = { winner: alive.length ? alive[0].i : -1, reason: "ko" };
 }
 function resetRound(g) {
-  const kinds = {}; for (const p of g.players) kinds[p.i] = { kind: p.kind, char: p.char };
-  g.players = g.players.map(p => mkPlayer(p.i, kinds[p.i].kind, kinds[p.i].char));
-  g.projs = []; g.items = []; g.itemT = 240; g.timer = process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60; g.round++; g.roundWinner = -1; g.roundReason = ""; g.shrunk = false; g.platGone = -1; g.platWarn = -1; g.roundTicks = process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60;
+  const kinds = {}; for (const p of g.players) kinds[p.i] = { kind: p.kind, char: p.char, runes: p.runes, loadout: p.loadout };
+  g.players = g.players.map(p => { const pl = mkPlayer(p.i, kinds[p.i].kind, kinds[p.i].char); applyPicks(pl, kinds[p.i].runes, kinds[p.i].loadout); return pl; });
+  g.projs = []; g.meteors = []; g.zones = []; g.items = []; g.itemT = 240; g.timer = process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60; g.round++; g.roundWinner = -1; g.roundReason = ""; g.shrunk = false; g.platGone = -1; g.platWarn = -1; g.roundTicks = process.env.AC_TEST_FAST === "1" ? 300 : 99 * 60;
 }
 function aiInput(g, p) {
   const inp = blankIn(); if (!p.alive) return inp;
@@ -114,7 +169,7 @@ function motionSig(p, dir) { // down then forward (dir=1, 波動) or down then b
 }
 function motionDD(p) { let prev = 0, n = 0; for (const fr of p.hist) { if (fr.d && !prev) n++; prev = fr.d; } return n >= 2; } // down,down — the 超必殺 motion
 function signature(g, p, D, cost) { // 招牌必殺 (down,fwd,special): stronger, character-specific
-  faceNearest(g, p); p.mp -= cost;
+  faceNearest(g, p); p.mp -= cost; if (p.minors.includes("phase")) p.phaseT = 120;
   if (p.char === 0) { g.projs.push({ x: p.x + p.w / 2 + p.face * 24, y: p.y + 16, vx: p.face * 10, owner: p.i, dmg: Math.round(14 * D), life: 70, heavy: 1 }); }
   else if (p.char === 1) { const from = p.x; p.x += p.face * (D > 1.2 ? 380 : 300); clampX(p); for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x > from && q.x < p.x) || (p.face < 0 && q.x < from && q.x > p.x)) && Math.abs(q.y - p.y) < 50) hurt(g, p, q, Math.round(16 * D), { stun: 16 }); }
   else if (p.char === 2) { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < (D > 1.2 ? 200 : 150)) hurt(g, p, q, Math.round(14 * D), { stun: 15, hitstop: 8 }); g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: 10, life: 60 }); }
@@ -135,42 +190,64 @@ function signature2(g, p, D, cost) { // 逆波動必殺 (down,back,special): the
   return true;
 }
 function tierOf(mp) { if (mp >= 100) return { D: 1.9, cost: 100 }; if (mp >= 67) return { D: 1.4, cost: 67 }; if (mp >= 34) return { D: 1.0, cost: 34 }; return null; }
-function tech2(g, p) { // 招式2: ONE press, no motion, no combo — every character gets a different move
+function tech2(g, p) { // 招式2 (I): the move comes from the player's LOADOUT pick (3 per character)
   if (p.techCd > 0) return;
   const cost = p.char === 2 ? 12 : 17;
   if (p.mp < cost) return;
   p.mp -= cost; p.techCd = 45; p.atkT = 8; faceNearest(g, p);
-  if (p.char === 0) { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 82 && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 10, { stun: 14 }); } // knight spin slash: hits BOTH sides
-  else if (p.char === 1) { for (const dy of [8, 30]) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + dy, vx: p.face * 11, owner: p.i, dmg: 6, life: 55 }); } // assassin twin darts
-  else if (p.char === 2) { p.x += p.face * 200; clampX(p); p.dodge = 8; } // mage blink: teleport forward with i-frames
-  else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 125 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 8, { stun: 22 }); p.shield = 1; } // brute roar: stun wave + shield
+  const t2 = p.loadout ? p.loadout.t2 : defSkills(p.char).t2;
+  if (p.char === 0) {
+    if (t2 === "rising_slash") { p.vy = -11.5; p.onGround = false; p.atkBox = { t: 8, dmg: 9, stun: 14, hs: 5, unb: false, yMode: 1, face: p.face, hit: new Set() }; }
+    else if (t2 === "shield_charge") { p.x += p.face * 120; clampX(p); p.shield = 1; p.dodge = Math.max(p.dodge, 3); p.atkBox = { t: 6, dmg: 7, stun: 14, hs: 4, unb: false, yMode: 0, face: p.face, hit: new Set() }; }
+    else for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 82 && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 10, { stun: 14 }); // whirlwind
+  } else if (p.char === 1) {
+    if (t2 === "smoke_bomb") { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 125) q.slowT = Math.max(q.slowT, 110); p.dodge = Math.max(p.dodge, 6); }
+    else if (t2 === "chain_kick") { for (let s = 0; s < 3; s++) { p.x += p.face * 34; clampX(p); for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > p.x && q.x < p.x + p.w + 44) || (p.face < 0 && q.x < p.x + p.w && q.x + q.w > p.x - 44)) && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 5, { stun: 8, hitstop: 2 }); } }
+    else { p.x += p.face * 130; clampX(p); p.dodge = Math.max(p.dodge, 4); p.invisT = 45; } // shadow_clone: dash + brief invisibility
+  } else if (p.char === 2) {
+    if (t2 === "fire_wall") { g.zones.push({ x: p.x + p.w / 2, y: p.y + p.h, owner: p.i, t: 300, tick: 0 }); }
+    else if (t2 === "teleport") { p.x += p.face * 200; clampX(p); p.dodge = 8; }
+    else { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 135) hurt(g, p, q, 7, { stun: 30, hitstop: 5 }); } // frost_ring
+  } else {
+    if (t2 === "hammer_spin") { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 95 && Math.abs(q.y - p.y) < 58) hurt(g, p, q, 11, { stun: 16, hitstop: 5 }); }
+    else if (t2 === "stomp") { for (const q of g.players) if (q !== p && q.alive && q.onGround && Math.abs(q.x - p.x) < 135 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 7, { stun: 12, hitstop: 4, unblock: true }); }
+    else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 125 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 8, { stun: 22 }); p.shield = 1; } // roar
+  }
 }
 function dragonFist(g, p) { // 星龍拳 (up + attack): rising anti-air — brief i-frames on the way up, launches the victim into a juggle
   if (!p.onGround && p.jumps > 0) p.jumps--;
   p.vy = -12.5; p.onGround = false; p.dodge = Math.max(p.dodge, 9); p.dragonT = 12; p.atkCd = 30; p.atkT = 10; p.mp = Math.min(100, p.mp + 2);
   p.atkBox = { t: 9, dmg: 11, stun: 12, hs: 5, unb: false, yMode: 1, face: p.face, hit: new Set(), launch: 1 };
 }
-function skill3(g, p) { // 技能3 (down + move-2 key): ONE extra signature-flavoured skill per character, two inputs max, no motions
+function nearestFoe(g, p, maxD) { let best = null, bd = maxD; for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } } return best; }
+function skill3(g, p) { // 技能3 (down + move-2 key): the move comes from the player's LOADOUT pick (3 per character)
   if (p.skillCd > 0 || !p.onGround) return;
   const cost = 20;
   if (p.mp < cost) return;
   p.mp -= cost; p.skillCd = 75; p.atkT = 9; faceNearest(g, p);
-  if (p.char === 0) { // knight 衝鋒斬: dashing slash — cuts everyone along the dash path, not just at the end
-    const from = p.x; p.x += p.face * 150; clampX(p); p.dodge = 4;
-    for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > from && q.x < p.x + p.w) || (p.face < 0 && q.x < from + p.w && q.x + q.w > p.x)) && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 12, { stun: 16, hitstop: 5 });
-    // QA S1: no trailing atkBox — the path pass IS the hit (a fresh box used to double-hit for 24 at ~165px)
-  } else if (p.char === 1) { // assassin 背刺: blink behind the nearest foe and cut
-    let best = null, bd = 430;
-    for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } }
-    if (best) { p.x = best.x - best.face * (best.w + 16); clampX(p); p.face = best.face; p.dodge = 4; p.atkBox = { t: 6, dmg: 11, stun: 14, hs: 5, unb: false, yMode: 0, face: p.face, hit: new Set() }; }
-    else { p.x += p.face * 120; clampX(p); }
-  } else if (p.char === 2) { // mage 冰環: freezing ring — light damage, long stun
-    for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 135) hurt(g, p, q, 7, { stun: 30, hitstop: 5 });
-    g.hitstop = Math.max(g.hitstop, 4);
-  } else { // brute 怒吼衝鋒: armoured charge — halves incoming damage while he ploughs through
-    const from = p.x; p.x += p.face * 180; clampX(p); p.armT = 14;
-    for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > from && q.x < p.x + p.w) || (p.face < 0 && q.x < from + p.w && q.x + q.w > p.x)) && Math.abs(q.y - p.y) < 58) hurt(g, p, q, 12, { stun: 16, hitstop: 6 });
-    g.hitstop = Math.max(g.hitstop, 4);
+  const s3 = p.loadout ? p.loadout.s3 : defSkills(p.char).s3;
+  if (p.char === 0) {
+    if (s3 === "holy_slash") g.projs.push({ x: p.x + p.w / 2 + p.face * 24, y: p.y + 12, vx: p.face * 9, vy: 0, grav: 0, owner: p.i, dmg: 14, life: 46, heavy: 1, kind: "holy" });
+    else if (s3 === "counter_stance") { p.counterT = 60; p.skillCd = 55; }
+    else { const from = p.x; p.x += p.face * 150; clampX(p); p.dodge = 4; // charge_slash: path IS the hit (QA S1: no trailing box)
+      for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > from && q.x < p.x + p.w) || (p.face < 0 && q.x < from + p.w && q.x + q.w > p.x)) && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 12, { stun: 16, hitstop: 5 }); }
+  } else if (p.char === 1) {
+    if (s3 === "poison_blade") { p.poisonNext = 1; p.poisonNextT = 300; p.skillCd = 55; }
+    else { const best = nearestFoe(g, p, 430);
+      if (best) { p.x = best.x - best.face * (best.w + 16); clampX(p); p.face = best.face; p.dodge = 4;
+        if (s3 === "shadow_prison") { for (let s = 0; s < 3; s++) hurt(g, p, best, 5, { stun: 9, hitstop: 3, melee: 1 }); }
+        else p.atkBox = { t: 6, dmg: 11, stun: 14, hs: 5, unb: false, yMode: 0, face: p.face, hit: new Set() }; } // backstab
+      else { p.x += p.face * 120; clampX(p); } }
+  } else if (p.char === 2) {
+    if (s3 === "frost_prison") { const best = nearestFoe(g, p, 400); if (best) hurt(g, p, best, 6, { stun: 55, hitstop: 5 }); }
+    else if (s3 === "thunder_storm") { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 270) hurt(g, p, q, 9, { stun: 14, hitstop: 5 }); g.hitstop = Math.max(g.hitstop, 4); }
+    else { const best = nearestFoe(g, p, 99999); if (best) g.meteors.push({ x: best.x + best.w / 2, y: best.y + best.h / 2, t: 36, owner: p.i, dmg: 13, r: 130 }); } // meteor: telegraphed, then it lands
+  } else {
+    if (s3 === "berserk") { p.berserkT = 360; p.skillCd = 90; }
+    else if (s3 === "mountain_slam") { const best = nearestFoe(g, p, 99999); p.vy = -13; p.onGround = false; if (best) p.vx = Math.sign(best.x - p.x) * Math.min(7, Math.abs(best.x - p.x) / 26); p.slamPend = 1; }
+    else { const from = p.x; p.x += p.face * 180; clampX(p); p.armT = 14; // roar_charge
+      for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > from && q.x < p.x + p.w) || (p.face < 0 && q.x < from + p.w && q.x + q.w > p.x)) && Math.abs(q.y - p.y) < 58) hurt(g, p, q, 12, { stun: 16, hitstop: 6 });
+      g.hitstop = Math.max(g.hitstop, 4); }
   }
 }
 function stepGame(g, inputFor) {
@@ -194,9 +271,22 @@ function stepGame(g, inputFor) {
     if (p.alive && p.onGround && p.stun <= 0) faceNearest(g, p); // fighters always face their opponent; forward/back are opponent-relative
     p.hist.push({ d: inp.d ? 1 : 0, f: ((inp.r && p.face > 0) || (inp.l && p.face < 0)) ? 1 : 0, bk: ((inp.l && p.face > 0) || (inp.r && p.face < 0)) ? 1 : 0 }); if (p.hist.length > 48) p.hist.shift();
     if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) { p.stun--; if (!p.stun) p.stunGrace = 25; } if (p.stunGrace > 0) p.stunGrace--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--; if (p.dropT > 0) p.dropT--; if (p.techCd > 0) p.techCd--; if (p.skillCd > 0) p.skillCd--; if (p.slowT > 0) p.slowT--; if (p.dragonT > 0) p.dragonT--; if (p.armT > 0) p.armT--; if (p.haste > 0) p.haste--;
+    if (p.dodge === 13 && p.minors.includes("windwalk")) p.windT = 90; // 疾風步: speed after a dodge roll
+    if (p.windT > 0) p.windT--; if (p.phaseT > 0) p.phaseT--; if (p.invisT > 0) p.invisT--; if (p.counterT > 0) p.counterT--; if (p.berserkT > 0) p.berserkT--;
+    if (p.rfT > 0) { p.rfT--; if (p.rfT === 0) p.rf = ""; }
+    if (p.conqT > 0) { p.conqT--; if (p.conqT === 0) p.conq = 0; }
+    if (p.rk === "grasp" && p.graspT < 240) p.graspT++;
+    if (p.cometCd > 0) p.cometCd--;
+    for (const k in p.elec) { const e = p.elec[k]; if (e.t > 0) e.t--; if (e.cd > 0) e.cd--; }
+    if (p.minors.includes("lethal_tempo") && p.atkCd > 0 && (g.tick + p.i) % 6 === 0) p.atkCd--; // 致命節奏: attack cooldowns tick faster
+    if (p.minors.includes("relentless") && (g.tick + p.i) % 4 === 0) { if (p.skillCd > 0) p.skillCd--; if (p.techCd > 0) p.techCd--; } // 猛衝: move cooldowns tick faster
+    if (p.minors.includes("regen") && g.tick % 120 === 0 && p.hp > 0 && p.hp < CHARS[p.char].hp * 0.5) p.hp++; // 回復
+    if (p.poisonNextT > 0) { p.poisonNextT--; if (p.poisonNextT === 0) p.poisonNext = 0; }
+    if (p.poisonT > 0 && p.alive) { p.poisonT--; p.poisonTick++; if (p.poisonTick % 60 === 0) { const src = g.players.find(x => x.i === p.poisonSrc); if (src) hurt(g, src, p, 2, { stun: 0, hitstop: 0, runeFx: 1 }); } }
+    if (p.slamPend && p.onGround) { p.slamPend = 0; for (const q of g.players) if (q !== p && q.alive && q.onGround && Math.abs(q.x - p.x) < 150 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 13, { stun: 16, hitstop: 6, unblock: true }); g.hitstop = Math.max(g.hitstop, 5); } // 崩山擊 landing
     p.block = (inp.b && p.onGround && p.stun <= 0) ? 6 : Math.max(0, p.block - 1);
     if (p.stun <= 0) {
-      const sp = c.speed * (p.block > 0 || p.charging ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1) * (p.haste > 0 ? 1.3 : 1) * (p.slowT > 0 ? 0.55 : 1); // shadow-wave slow
+      const sp = c.speed * (p.block > 0 || p.charging ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1) * (p.haste > 0 ? 1.3 : 1) * (p.slowT > 0 ? 0.55 : 1) * (p.windT > 0 ? 1.18 : 1) * (p.phaseT > 0 ? 1.12 : 1) * (p.berserkT > 0 ? 1.2 : 1); // shadow-wave slow + rune speed windows
       if (inp.d && p.onGround) { p.vx = 0; } // crouch: rooted, sets up sweep / 波動 motion
       else if (inp.l) { p.vx = -sp; p.face = -1; } else if (inp.r) { p.vx = sp; p.face = 1; } else p.vx *= 0.6;
       if (p.dodge > 0 && p.onGround) p.vx = (p.dodgeDir || p.face) * 7.5; // dodge roll speed
@@ -241,7 +331,7 @@ function stepGame(g, inputFor) {
         else if (inp.d) { // ↓+attack: ground move — a different one for every character
           if (p.char === 0) { p.atkCd = 24; p.atkT = 8; p.atkBox = { t: 6, dmg: 8, stun: 16, hs: 5, unb: true, yMode: 0, face: p.face, hit: new Set() }; } // knight 破地斬: unblockable slam (the sweep's heir)
           else if (p.char === 1) { const from = p.x; p.x += p.face * 95; clampX(p); p.dodge = Math.max(p.dodge, 4); p.atkCd = 22; p.atkT = 8; for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > from && q.x < p.x + p.w) || (p.face < 0 && q.x < from + p.w && q.x + q.w > p.x)) && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 7, { stun: 12, hitstop: 4 }); } // assassin 滑鏟: path-hit slide (an end-position box whiffed whenever the slide carried past the foe)
-          else if (p.char === 2) { p.atkCd = 26; p.atkT = 8; for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 95) { hurt(g, p, q, 6, { stun: 10, hitstop: 4 }); q.slowT = Math.max(q.slowT, 60); } } // mage 影縛爆: point-blank burst + brief slow
+          else if (p.char === 2) { p.atkCd = 26; p.atkT = 8; for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 95) { hurt(g, p, q, 6, { stun: 10, hitstop: 4 }); q.slowT = Math.max(q.slowT, p.minors.includes("slowburn") ? 84 : 60); } } // mage 影縛爆: point-blank burst + brief slow
           else { p.atkCd = 28; p.atkT = 9; for (const q of g.players) if (q !== p && q.alive && q.onGround && Math.abs(q.x - p.x) < 175 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 10, { stun: 18, hitstop: 6, unblock: true }); g.hitstop = Math.max(g.hitstop, 5); } // brute 震地 (moved here from skill 3)
         } else {
           p.atkCd = p.char === 1 ? 14 : 20; p.atkT = 8; p.mp = Math.min(100, p.mp + 2);
@@ -288,17 +378,24 @@ function stepGame(g, inputFor) {
   for (const pr of g.projs) { pr.life--; pr.vy = (pr.vy || 0) + (pr.grav || 0);
     for (let ss = 0; ss < 2 && pr.life > 0; ss++) { pr.x += pr.vx / 2; pr.y += (pr.vy || 0) / 2; // sub-stepped: fast projectiles cannot tunnel through a player between ticks
     if (pr.kind !== "qi" && pr.life > 0) for (let pi = 1; pi < PLATS.length; pi++) { if (pi === g.platGone) continue; const pl = PLATS[pi]; if (pr.x > pl.x - 4 && pr.x < pl.x + pl.w + 4 && pr.y > pl.y - 8 && pr.y < pl.y + pl.h + 4) { pr.life = 0; break; } } // projectiles die on platforms (QA general); the ground wave rides the floor and is exempt
-    for (const q of g.players) if (q.alive && q.i !== pr.owner && Math.abs(q.x + q.w / 2 - pr.x) < 30 && Math.abs(q.y + q.h / 2 - pr.y) < 36) { const att = g.players.find(x => x.i === pr.owner);
-      if (pr.kind === "shuriken") hurt(g, att, q, pr.dmg, { stun: 8, hitstop: 3 }); // small stun: the assassin dashes in behind it
-      else if (pr.kind === "shadow" && pr.plain) hurt(g, att, q, pr.dmg, { stun: 12, hitstop: 4 }); // 影波衝: the short one — no burst, no slow
-      else if (pr.kind === "shadow") { hurt(g, att, q, pr.dmg, { stun: 14, hitstop: 6 }); // 暗影爆發: burst + slow around the impact point
-        for (const r of g.players) if (r.alive && r.i !== pr.owner && Math.hypot((r.x + r.w / 2) - pr.x, (r.y + r.h / 2) - pr.y) < 95) { if (r !== q) hurt(g, att, r, 8, { stun: 10, hitstop: 3 }); r.slowT = Math.max(r.slowT, 150); } }
-      else hurt(g, att, q, pr.dmg);
-      pr.life = 0; } }
+    for (const q of g.players) if (q.alive && q.i !== pr.owner && !(pr.hitSet && pr.hitSet.has(q.i)) && Math.abs(q.x + q.w / 2 - pr.x) < 30 && Math.abs(q.y + q.h / 2 - pr.y) < 36) { const att = g.players.find(x => x.i === pr.owner);
+      if (pr.kind === "shuriken") hurt(g, att, q, pr.dmg, { stun: 8, hitstop: 3, proj: 1 }); // small stun: the assassin dashes in behind it
+      else if (pr.kind === "shadow" && pr.plain) hurt(g, att, q, pr.dmg, { stun: 12, hitstop: 4, proj: 1 }); // 影波衝: the short one — no burst, no slow
+      else if (pr.kind === "shadow") { hurt(g, att, q, pr.dmg, { stun: 14, hitstop: 6, proj: 1 }); // 暗影爆發: burst + slow around the impact point
+        for (const r of g.players) if (r.alive && r.i !== pr.owner && Math.hypot((r.x + r.w / 2) - pr.x, (r.y + r.h / 2) - pr.y) < 95) { if (r !== q) hurt(g, att, r, 8, { stun: 10, hitstop: 3, proj: 1 }); r.slowT = Math.max(r.slowT, att && att.minors.includes("slowburn") ? 210 : 150); } }
+      else if (pr.kind === "ice") { hurt(g, att, q, pr.dmg, { stun: 10, hitstop: 4, proj: 1 }); q.slowT = Math.max(q.slowT, att && att.minors.includes("slowburn") ? 126 : 90); }
+      else if (pr.kind === "fire" && pr.burst) { hurt(g, att, q, pr.dmg, { stun: 12, hitstop: 5, proj: 1 }); for (const r of g.players) if (r.alive && r !== q && r.i !== pr.owner && Math.hypot((r.x + r.w / 2) - pr.x, (r.y + r.h / 2) - pr.y) < pr.burst) hurt(g, att, r, 4, { stun: 8, hitstop: 3, proj: 1 }); }
+      else hurt(g, att, q, pr.dmg, { proj: 1 });
+      if (pr.poison) { q.poisonSrc = pr.owner; q.poisonT = 180; q.poisonTick = 0; }
+      if (pr.pierce) { (pr.hitSet = pr.hitSet || new Set()).add(q.i); } else pr.life = 0; } }
     if (pr.x < 0 || pr.x > W || pr.y > FLOOR + 60) pr.life = 0;
     if (pr.kind === "rock" && pr.y >= FLOOR - 6 && pr.vy > 0) pr.life = 0; // rock shatters on the ground
   }
   g.projs = g.projs.filter(p => p.life > 0);
+  for (const mt of g.meteors) { mt.t--; if (mt.t === 0) { const att = g.players.find(x => x.i === mt.owner); if (att) for (const q of g.players) if (q !== att && q.alive && Math.hypot(q.x + q.w / 2 - mt.x, q.y + q.h / 2 - mt.y) < mt.r + 20) hurt(g, att, q, mt.dmg, { stun: 12, hitstop: 5 }); g.hitstop = Math.max(g.hitstop, 3); } }
+  g.meteors = g.meteors.filter(m => m.t > 0);
+  for (const z of g.zones) { z.t--; z.tick++; if (z.tick % 30 === 0) { const att = g.players.find(x => x.i === z.owner); if (att) for (const q of g.players) if (q !== att && q.alive && Math.abs(q.x + q.w / 2 - z.x) < 58 && Math.abs(q.y + q.h - z.y) < 74) hurt(g, att, q, 3, { stun: 4, hitstop: 1, runeFx: 1 }); } }
+  g.zones = g.zones.filter(z => z.t > 0);
   // ---- items: spawn every ~10 s (max 2 on field), pickup on touch ----
   if (!g.over) {
     if (g.itemT > 0) g.itemT--;
@@ -349,11 +446,29 @@ function statePayload(room) {
     projs: g ? g.projs.map(o => ({ x: Math.round(o.x), y: Math.round(o.y), o: o.owner, hv: o.heavy ? 1 : 0, k: o.kind || "fire", d: o.vx >= 0 ? 1 : -1 })) : [], sh: g && g.shrunk ? 1 : 0,
     pl: PLATS.map(pl => [pl.x, pl.y, pl.w]), pg: g ? g.platGone : -1, pgw: g ? g.platWarn : -1,
     items: g ? g.items : [], rd: g ? g.round : 1, wins: g ? g.wins : {}, koT: g ? g.roundEndT : 0, koW: g ? g.roundWinner : -1, koR: g ? g.roundReason : "",
-    players: g ? g.players.map(p => ({ seat: p.i, ch: p.char, kd: p.kind, x: Math.round(p.x), y: Math.round(p.y), f: p.face, hp: Math.ceil(p.hp), maxhp: p.maxhp, mp: Math.floor(p.mp), al: p.alive, at: p.atkT > 0 ? 1 : 0, bl: p.block > 0 ? 1 : 0, dg: p.dodge > 0 ? 1 : 0, cb: p.combo, sh: p.shield ? 1 : 0, ba: Math.ceil((p.buffAtk || 0) / 60), hs: Math.ceil((p.haste || 0) / 60), og: p.onGround ? 1 : 0, st: p.stun, cg: p.charging ? Math.round(p.chargeT / 55 * 100) / 100 : 0, dr: p.dragonT > 0 ? 1 : 0, sl: p.slowT > 0 ? 1 : 0, sq: p.lastSeq || 0 })) : [], shk: g ? (g.shakeT > 0 ? 1 : 0) : 0 };
+    players: g ? g.players.map(p => ({ seat: p.i, ch: p.char, kd: p.kind, x: Math.round(p.x), y: Math.round(p.y), f: p.face, hp: Math.ceil(p.hp), maxhp: p.maxhp, mp: Math.floor(p.mp), al: p.alive, at: p.atkT > 0 ? 1 : 0, bl: p.block > 0 ? 1 : 0, dg: p.dodge > 0 ? 1 : 0, cb: p.combo, sh: p.shield ? 1 : 0, ba: Math.ceil((p.buffAtk || 0) / 60), hs: Math.ceil((p.haste || 0) / 60), og: p.onGround ? 1 : 0, st: p.stun, cg: p.charging ? Math.round(p.chargeT / 55 * 100) / 100 : 0, dr: p.dragonT > 0 ? 1 : 0, sl: p.slowT > 0 ? 1 : 0, rk: p.rk || "", rc: p.conq || 0, rf: p.rfT > 0 ? p.rf : "", iv: p.invisT > 0 ? 1 : 0, sq: p.lastSeq || 0 })) : [], shk: g ? (g.shakeT > 0 ? 1 : 0) : 0, mt: g ? g.meteors.map(m => ({ x: Math.round(m.x), y: Math.round(m.y) })) : [], zn: g ? g.zones.map(z => ({ x: Math.round(z.x), y: Math.round(z.y) })) : [] };
+}
+function memberChar(m) { return m.charChoice === undefined ? m.seat : m.charChoice; }
+function sendPicksState(room) {
+  const picked = [...room.players.values()].sort((a, b) => a.seat - b.seat).map(m => ({ seat: m.seat, r: !!m.runesDone, s: !!m.skillsDone }));
+  for (const m of room.players.values()) { if (!m.sock) continue; const ch = memberChar(m);
+    sendMember(m, { type: "picks", phase: room.phase, runeT: room.runeT || 0, picked, def: { k: DEF_RUNES[ch].k, m: DEF_RUNES[ch].m, t2: defSkills(ch).t2, s3: defSkills(ch).s3, pj: defSkills(ch).pj }, mine: { runes: m.picks || null, skills: m.skillPicks || null } }); }
+  for (const s of room.spectators) s.emit("picks", { type: "picks", phase: room.phase, runeT: room.runeT || 0, picked });
+}
+function beginLoadout(room, aiFill) {
+  for (const m of room.players.values()) { m.picks = m.presetRunes || null; m.skillPicks = m.presetSkills || null; m.runesDone = false; m.skillsDone = false; }
+  if (process.env.AC_TEST_SKIP_LOADOUT === "1") { room.pendingAiFill = !!aiFill; finishLoadout(room); return; } // test hook only: legacy suites skip the phase (presets still apply)
+  room.phase = "runes"; room.runeT = process.env.AC_TEST_RUNE_FAST === "1" ? 300 : 1800; room.pendingAiFill = !!aiFill;
+  broadcastRoster(room); sendPicksState(room);
+  console.log(`[room ${room.id}] loadout phase (runes + skills), ${room.runeT / 60}s`);
+}
+function finishLoadout(room) {
+  for (const m of room.players.values()) { if (!validRunes(m.picks)) m.picks = DEF_RUNES[memberChar(m)]; if (!validSkills(memberChar(m), m.skillPicks)) m.skillPicks = defSkills(memberChar(m)); }
+  startMatch(room, room.pendingAiFill);
 }
 function startMatch(room, aiFill) {
   const seats = [...room.players.values()].sort((x, y) => x.seat - y.seat);
-  const parts = seats.map(m => ({ seat: m.seat, kind: "human", char: (m.charChoice === undefined ? m.seat : m.charChoice) }));
+  const parts = seats.map(m => ({ seat: m.seat, kind: "human", char: memberChar(m), runes: m.picks || undefined, skills: m.skillPicks || undefined }));
   if (aiFill) for (let sIdx = 0; sIdx < 4; sIdx++) if (!parts.find(x => x.seat === sIdx)) parts.push({ seat: sIdx, kind: "ai", char: sIdx });
   parts.sort((x, y) => x.seat - y.seat);
   room.game = createGame(parts); room.phase = "fight"; room.aiFill = !!aiFill; room.tickCount = 0;
@@ -414,7 +529,7 @@ function handleJoin(socket, msg) {
     room.spectators.add(socket); socket.data.roomId = roomId; socket.data.spectator = true;
     socket.emit("joined", { type: "joined", spectator: true, roomId, phase: room.phase, hostSeat: hostSeat(room) });
     socket.emit("roster", { type: "roster", phase: room.phase, hostSeat: hostSeat(room), players: roster(room) });
-    if (room.game) socket.emit("state", statePayload(room));
+    if (room.game) socket.emit("state", statePayload(room)); if (room.phase === "runes") sendPicksState(room);
     console.log(`[room ${roomId}] spectator joined (${room.spectators.size} watching)`);
     return;
   }
@@ -426,7 +541,7 @@ function handleJoin(socket, msg) {
       held.sock = socket; socket.data.roomId = roomId; socket.data.playerId = held.playerId;
       socket.emit("joined", { type: "joined", roomId, seat: held.seat, playerId: held.playerId, phase: room.phase, hostSeat: hostSeat(room), reclaimed: true });
       socket.emit("roster", { type: "roster", phase: room.phase, hostSeat: hostSeat(room), players: roster(room) });
-      if (room.game) socket.emit("state", statePayload(room));
+      if (room.game) socket.emit("state", statePayload(room)); if (room.phase === "runes") sendPicksState(room);
       broadcastRoster(room);
       console.log(`[room ${roomId}] seat ${held.seat} reclaimed by reconnect`);
       return;
@@ -441,12 +556,19 @@ function handleJoin(socket, msg) {
   socket.data.roomId = roomId; socket.data.playerId = playerId; socket.data.seat = seat;
   socket.emit("joined", { type: "joined", roomId, seat, playerId, phase: room.phase, hostSeat: hostSeat(room) });
   broadcastRoster(room);
-  if (room.game) socket.emit("state", statePayload(room));
+  if (room.game) socket.emit("state", statePayload(room)); if (room.phase === "runes") sendPicksState(room);
   console.log(`[room ${roomId}] seat ${seat} joined (${room.players.size}/4)`);
 }
 // 60 Hz simulation, 20 Hz broadcast (same cadence as the raw-ws server: TICK 1000/60, broadcast every 3rd tick)
 setInterval(() => {
   for (const room of rooms.values()) {
+    if (room.phase === "runes") { // loadout countdown: ends early when every connected human has locked both pages
+      room.runeT--;
+      const humans = [...room.players.values()].filter(m => m.sock);
+      if (room.runeT <= 0 || (humans.length > 0 && humans.every(m => m.runesDone && m.skillsDone))) { finishLoadout(room); continue; }
+      if (room.runeT % 20 === 0) sendPicksState(room);
+      continue;
+    }
     if (room.phase !== "fight" || !room.game) continue;
     const g = room.game;
     stepGame(g, (p) => {
@@ -489,7 +611,7 @@ io.on("connection", (socket) => {
       member.sock = socket;
       socket.emit("joined", { type: "joined", roomId: room.id, seat: member.seat, playerId: member.playerId, phase: room.phase, hostSeat: hostSeat(room), recovered: true });
       socket.emit("roster", { type: "roster", phase: room.phase, hostSeat: hostSeat(room), players: roster(room) });
-      if (room.game) socket.emit("state", statePayload(room));
+      if (room.game) socket.emit("state", statePayload(room)); if (room.phase === "runes") sendPicksState(room);
       broadcastRoster(room);
       console.log(`[room ${room.id}] seat ${member.seat} recovered via connection state recovery`);
     }
@@ -510,7 +632,27 @@ io.on("connection", (socket) => {
     const humans = connectedHumans(room);
     const aiFill = !!(msg && msg.aiFill);
     if (humans < 2 && !aiFill) { socket.emit("error", { type: "error", reason: "need_2_humans" }); return; }
-    startMatch(room, aiFill);
+    beginLoadout(room, aiFill);
+  });
+  socket.on("runes", (msg) => {
+    if (!rateOk()) return;
+    const room = rooms.get(socket.data.roomId || ""); if (!room || socket.data.spectator) return;
+    const member = room.players.get(socket.data.playerId || ""); if (!member || member.sock !== socket) return;
+    const r = msg && msg.runes !== undefined ? msg.runes : msg; // accept {k,m} or {runes:{k,m}}
+    if (!validRunes(r)) { socket.emit("error", { type: "error", reason: "bad_runes" }); return; }
+    if (room.phase === "runes") { member.picks = { k: r.k, m: r.m.slice() }; member.runesDone = true; }
+    else member.presetRunes = { k: r.k, m: r.m.slice() };
+    sendPicksState(room);
+  });
+  socket.on("skills", (msg) => {
+    if (!rateOk()) return;
+    const room = rooms.get(socket.data.roomId || ""); if (!room || socket.data.spectator) return;
+    const member = room.players.get(socket.data.playerId || ""); if (!member || member.sock !== socket) return;
+    const s = msg && msg.skills !== undefined ? msg.skills : msg;
+    if (!validSkills(memberChar(member), s)) { socket.emit("error", { type: "error", reason: "bad_skills" }); return; }
+    if (room.phase === "runes") { member.skillPicks = { t2: s.t2, s3: s.s3, pj: s.pj }; member.skillsDone = true; }
+    else member.presetSkills = { t2: s.t2, s3: s.s3, pj: s.pj };
+    sendPicksState(room);
   });
   socket.on("input", (msg) => {
     if (!rateOk()) return;
