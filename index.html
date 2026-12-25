@@ -9,6 +9,7 @@
  h1{font-size:18px;margin:10px 0 4px;text-align:center}
  #stage{position:relative;width:min(98vw,960px,177.78dvh);touch-action:none}
  canvas{background:#14141d;border:2px solid #333;box-shadow:0 0 40px rgba(0,0,0,.9);width:100%;height:auto;display:block}
+@media (orientation:landscape) and (max-height:520px){ #stage{width:100dvw;height:100dvh} #cv{width:100%;height:100%;border:none;box-shadow:none} }
  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px;align-items:center}
  button,input,select{background:#22232e;color:#eee;border:1px solid #555;border-radius:6px;padding:7px 12px;font-size:14px}
  button{cursor:pointer} button:hover{background:#33364a}
@@ -140,6 +141,10 @@
 #menuOverlay.inLobby #npcRow .mbtn{min-height:40px}
 #menuOverlay.inLobby #lineupLine{display:inline-block;margin:0 0 0 8px}
 @media (max-height:430px){ .csSw{display:none} .csCard canvas{width:92px;height:92px} }
+/* portrait phones: landscape is the play orientation, but the lobby must stay OPERABLE -
+   the top bar wraps 2x2 and the cards wrap 2x2 inside a vertically scrolling lobby,
+   so no button is ever pushed off the right edge or below an unscrollable fold */
+@media (max-width:600px){ #lobbyBar{flex-wrap:wrap} #lobbyBar .mbtn{flex:1 1 42%} #menuOverlay.inLobby{overflow-y:auto} #menuOverlay.inLobby #csCards{flex-wrap:wrap} #menuOverlay.inLobby .csCard{flex:1 1 42%;height:auto} }
 @media (max-height:375px){ .csCard canvas{width:88px;height:88px} .csLine{display:none} #lobbyBar .mbtn{min-height:44px} }
 </style>
 </head>
@@ -243,6 +248,9 @@
 <script>
 "use strict";
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const mqFull=(typeof matchMedia==="function")?matchMedia("(orientation:landscape) and (max-height:520px)"):{matches:false};
+function fitCanvas(){ if(mqFull.matches){ const a=innerWidth/Math.max(1,innerHeight); cv.height=540; cv.width=Math.max(960,Math.min(1320,Math.round(540*a))); } else if(cv.width!==960||cv.height!==540){ cv.width=960; cv.height=540; } }
+addEventListener("resize",fitCanvas); fitCanvas();
 const W=2400,H=540; // world width (side-scroll, camera follows)
 const GRAV=0.7,FLOOR=470;
 // ---------- audio (synth) ----------
@@ -757,10 +765,10 @@ function draw(){ for(const p of players)if(p.flinchT>0)p.flinchT--;
  // off-screen players: coloured edge arrows in screen space, so nobody fights blind
  for(const p of players){ if(!p.alive)continue; const sx=(p.x+p.w/2-camViewX)*camViewS; if(sx>=-24&&sx<=cv.width+24)continue; const sy=Math.max(28,Math.min(cv.height-28,(p.y+p.h/2-camViewY)*camViewS)); ctx.save(); ctx.fillStyle=CHARS[p.char].col; ctx.strokeStyle="rgba(0,0,0,.55)"; ctx.lineWidth=1.5; ctx.beginPath(); if(sx<0){ ctx.moveTo(14,sy); ctx.lineTo(30,sy-10); ctx.lineTo(30,sy+10); } else { ctx.moveTo(cv.width-14,sy); ctx.lineTo(cv.width-30,sy-10); ctx.lineTo(cv.width-30,sy+10); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
  // late-round mood: the light dies and the rain comes in (timer-driven, identical on every client)
- if(state==="fight"&&timer<=35*60){ const na=Math.min(0.34,(35*60-timer)/(18*60)*0.34); ctx.fillStyle="rgba(8,10,44,"+na+")"; ctx.fillRect(0,0,960,540);
+ if(state==="fight"&&timer<=35*60){ const na=Math.min(0.34,(35*60-timer)/(18*60)*0.34); ctx.fillStyle="rgba(8,10,44,"+na+")"; ctx.fillRect(0,0,cv.width,540);
    if(na>0.12){ ctx.strokeStyle="rgba(170,190,255,.4)"; ctx.lineWidth=1.2; ctx.beginPath(); for(let i=0;i<46;i++){ const rx=((i*173+frame*9)%1000)-20, ry=((i*269+frame*23)%580)-20; ctx.moveTo(rx,ry); ctx.lineTo(rx-3,ry+13); } ctx.stroke(); } }
  // HUD
- players.forEach((p,i)=>{ const x=14+i*238,y=10; ctx.fillStyle="rgba(0,0,0,.55)"; ctx.fillRect(x,y,226,44);
+ players.forEach((p,i)=>{ const x=14+i*((cv.width-254)/3),y=10; ctx.fillStyle="rgba(0,0,0,.55)"; ctx.fillRect(x,y,226,44);
    ctx.fillStyle=CHARS[p.char].col; ctx.fillRect(x+6,y+6,214*(Math.max(0,p.hp)/p.maxhp),13);
    ctx.strokeStyle="#666"; ctx.strokeRect(x+6,y+6,214,13);
    ctx.fillStyle=p.mp>=100?"#fff3b0":p.mp>=67?"#ffd23f":p.mp>=34?"#ffb03a":"#8a7422"; ctx.fillRect(x+6,y+24,214*(p.mp/100),7);
@@ -771,14 +779,14 @@ function draw(){ for(const p of players)if(p.flinchT>0)p.flinchT--;
    ctx.fillStyle="#fff"; ctx.font="bold 12px sans-serif"; ctx.fillText("P"+(i+1)+" "+CHARS[p.char].name+"  HP "+Math.max(0,Math.ceil(p.hp))+(p.alive?"":" 💀")+" "+"⭐".repeat(srvWins[p.i]||0),x+8,y+17);
  });
  ctx.fillStyle="#fff"; ctx.font="bold 20px sans-serif"; ctx.textAlign="center";
- if(state==="fight"){ ctx.fillText(Math.ceil(timer/60),480,34); ctx.font="bold 13px sans-serif"; ctx.fillText("ROUND "+srvRound+" ・ 先贏2回合",480,54); ctx.font="bold 20px sans-serif"; }
- if(state==="menu"){ ctx.font="bold 26px sans-serif"; ctx.fillText("真人對戰：開房等朋友入嚟（預設冇AI，唔會扮有人）",480,270); }
- if(callout){ callout.t--; if(callout.t<=0)callout=null; else { ctx.fillStyle="rgba(0,0,0,.35)"; ctx.fillRect(0,120,960,64); ctx.fillStyle=callout.col; ctx.font="bold 34px sans-serif"; ctx.textAlign="center"; ctx.fillText(callout.txt,480,164); ctx.textAlign="left"; } }
- if(srvKo){ ctx.fillStyle="rgba(0,0,0,.45)"; ctx.fillRect(0,205,960,120); ctx.fillStyle="#ff5340"; ctx.font="bold 52px sans-serif"; ctx.textAlign="center"; ctx.fillText(srvKo.r==="time"?"⏰ TIME UP":"💥 K.O.!",480,268); ctx.fillStyle="#fff"; ctx.font="bold 19px sans-serif"; ctx.fillText(srvKo.w>=0?("P"+(srvKo.w+1)+" 贏咗第 "+srvKo.rd+" 回合"):"",480,302); ctx.textAlign="left"; }
- if(introT>0){ introT--; ctx.fillStyle="rgba(0,0,0,.35)"; ctx.fillRect(0,220,960,100); ctx.fillStyle=introT>45?"#fff":"#ffd23f"; ctx.font="bold 44px sans-serif"; ctx.textAlign="center"; ctx.fillText(introT>45?"⚔️ READY…":"🔥 FIGHT!",480,282); ctx.textAlign="left"; }
- if(state==="over"){ ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(0,200,960,140); ctx.fillStyle="#ffd23f"; ctx.font="bold 34px sans-serif"; ctx.fillText(winner>=0?("🏆 P"+(winner+1)+" "+CHARS[winner].name+" 贏！"):"和局",480,262); ctx.fillStyle="#fff"; ctx.font="16px sans-serif"; ctx.fillText("撳 R 再嚟一局（線上由 Host 撳 R 會同步重開）",480,296); }
- if(state==="lobby"){ ctx.fillStyle="#fff"; ctx.font="bold 22px sans-serif"; ctx.fillText(mode==="host"?("🏠 房間等緊真人… 而家 "+humanCount()+"/4 人"+((humanCount()+aiNpcCount)>=2?"，撳「開始對戰」開打！":"（加多個朋友或者 NPC 先開得）")):"等 Host 開始…（房內真人會同步）",480,290); }
- if(mode==="guest"&&state==="menu"){ ctx.fillStyle="#fff"; ctx.font="18px sans-serif"; ctx.fillText("等 Host 開始…",480,300); }
+ if(state==="fight"){ ctx.fillText(Math.ceil(timer/60),cv.width/2,34); ctx.font="bold 13px sans-serif"; ctx.fillText("ROUND "+srvRound+" ・ 先贏2回合",cv.width/2,54); ctx.font="bold 20px sans-serif"; }
+ if(state==="menu"){ ctx.font="bold 26px sans-serif"; ctx.fillText("真人對戰：開房等朋友入嚟（預設冇AI，唔會扮有人）",cv.width/2,270); }
+ if(callout){ callout.t--; if(callout.t<=0)callout=null; else { ctx.fillStyle="rgba(0,0,0,.35)"; ctx.fillRect(0,120,cv.width,64); ctx.fillStyle=callout.col; ctx.font="bold 34px sans-serif"; ctx.textAlign="center"; ctx.fillText(callout.txt,cv.width/2,164); ctx.textAlign="left"; } }
+ if(srvKo){ ctx.fillStyle="rgba(0,0,0,.45)"; ctx.fillRect(0,205,cv.width,120); ctx.fillStyle="#ff5340"; ctx.font="bold 52px sans-serif"; ctx.textAlign="center"; ctx.fillText(srvKo.r==="time"?"⏰ TIME UP":"💥 K.O.!",cv.width/2,268); ctx.fillStyle="#fff"; ctx.font="bold 19px sans-serif"; ctx.fillText(srvKo.w>=0?("P"+(srvKo.w+1)+" 贏咗第 "+srvKo.rd+" 回合"):"",cv.width/2,302); ctx.textAlign="left"; }
+ if(introT>0){ introT--; ctx.fillStyle="rgba(0,0,0,.35)"; ctx.fillRect(0,220,cv.width,100); ctx.fillStyle=introT>45?"#fff":"#ffd23f"; ctx.font="bold 44px sans-serif"; ctx.textAlign="center"; ctx.fillText(introT>45?"⚔️ READY…":"🔥 FIGHT!",cv.width/2,282); ctx.textAlign="left"; }
+ if(state==="over"){ ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(0,200,cv.width,140); ctx.fillStyle="#ffd23f"; ctx.font="bold 34px sans-serif"; ctx.fillText(winner>=0?("🏆 P"+(winner+1)+" "+CHARS[winner].name+" 贏！"):"和局",cv.width/2,262); ctx.fillStyle="#fff"; ctx.font="16px sans-serif"; ctx.fillText("撳 R 再嚟一局（線上由 Host 撳 R 會同步重開）",cv.width/2,296); }
+ if(state==="lobby"){ ctx.fillStyle="#fff"; ctx.font="bold 22px sans-serif"; ctx.fillText(mode==="host"?("🏠 房間等緊真人… 而家 "+humanCount()+"/4 人"+((humanCount()+aiNpcCount)>=2?"，撳「開始對戰」開打！":"（加多個朋友或者 NPC 先開得）")):"等 Host 開始…（房內真人會同步）",cv.width/2,290); }
+ if(mode==="guest"&&state==="menu"){ ctx.fillStyle="#fff"; ctx.font="18px sans-serif"; ctx.fillText("等 Host 開始…",cv.width/2,300); }
  ctx.textAlign="left";
 }
 // ---------- networking (WebSocket LAN server OR PeerJS cloud — same host-authoritative protocol) ----------
