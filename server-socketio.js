@@ -25,7 +25,7 @@ function mkPlayer(seat, kind, char) {
   const ci = (char === undefined ? seat : char), c = CHARS[ci];
   return { i: seat, char: ci, kind, x: SPAWN[seat], y: FLOOR - 46, w: 34, h: 46, vx: 0, vy: 0,
     face: seat < 2 ? 1 : -1, hp: c.hp, maxhp: c.hp, mp: 0, alive: true, onGround: false, jumps: c.jumps,
-    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, haste: 0, atkBox: null, stunGrace: 0, dodgeDir: 1, dropT: 0, chargeT: 0, charging: 0, tapL: -99, tapR: -99, dHold: 0, prevIn: blankIn() };
+    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, skillCd: 0, haste: 0, atkBox: null, stunGrace: 0, dodgeDir: 1, dropT: 0, chargeT: 0, charging: 0, tapL: -99, tapR: -99, dHold: 0, prevIn: blankIn() };
 }
 function clampX(p) { p.x = Math.max(0, Math.min(W - p.w, p.x)); }
 function createGame(participants) {
@@ -40,7 +40,7 @@ function hurt(g, att, def, dmg, opts) {
   if (def.block > 0 && !opts.unblock) { d = Math.round(d * 0.2); def.mp = Math.min(100, def.mp + 4); }
   if (CHARS[def.char].armor) d = Math.round(d * (1 - CHARS[def.char].armor));
   def.hp -= d; def.hitFlash = 6; def.atkBox = null; def.atkT = 0; def.cancelWin = 0; def.charging = 0; def.chargeT = 0; // 硬直 hitstun: getting hit interrupts your own attack outright
-  if (!opts.noStun && (def.stunGrace <= 0 || opts.unblock)) def.stun = Math.max(def.stun, opts.stun || 10);
+  if (!opts.noStun && (def.stunGrace <= 0 || opts.unblock)) def.stun = Math.max(def.stun, opts.stun || 12);
   // *** NO KNOCKBACK — hits never move the victim (the game's core rule) ***
   att.mp = Math.min(100, att.mp + (opts.mpGain || 8)); att.combo++; att.comboT = 50; att.cancelWin = 40; // cancel window: a connected hit can chain straight into the next move
   g.hitstop = Math.max(g.hitstop, opts.hitstop || 4);
@@ -79,8 +79,8 @@ function special(g, p) { // 特殊技: every character fires a DIFFERENT project
     p.x -= p.face * 55; clampX(p);
   } else if (p.char === 2) { // mage: hadouken wave
     g.projs.push({ x: ox, y: oy + 2, vx: p.face * 7.5, vy: 0, grav: 0, owner: p.i, dmg: Math.round(12 * D), life: 85, heavy: 1, kind: "wave" });
-  } else { // brute: lobbed rock (gravity arc)
-    g.projs.push({ x: ox, y: oy - 4, vx: p.face * 6.5, vy: -7.5, grav: 0.4, owner: p.i, dmg: Math.round(13 * D), life: 220, heavy: 1, kind: "rock" });
+  } else { // brute: 劍氣 ground wave — a shockwave that races along the floor
+    g.projs.push({ x: ox, y: p.y + p.h - 12, vx: p.face * 8.5, vy: 0, grav: 0, owner: p.i, dmg: Math.round(13 * D), life: 70, heavy: 1, kind: "qi" });
   }
 }
 function checkEnd(g) { // a KO ends the ROUND, not the match (first to 2 round wins)
@@ -144,6 +144,28 @@ function tech2(g, p) { // 招式2: ONE press, no motion, no combo — every char
   else if (p.char === 2) { p.x += p.face * 200; clampX(p); p.dodge = 8; } // mage blink: teleport forward with i-frames
   else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 125 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 8, { stun: 22 }); p.shield = 1; } // brute roar: stun wave + shield
 }
+function skill3(g, p) { // 技能3 (down + move-2 key): ONE extra signature-flavoured skill per character, two inputs max, no motions
+  if (p.skillCd > 0 || !p.onGround) return;
+  const cost = 20;
+  if (p.mp < cost) return;
+  p.mp -= cost; p.skillCd = 75; p.atkT = 9; faceNearest(g, p);
+  if (p.char === 0) { // knight 衝鋒斬: dashing slash — cuts everyone along the dash path, not just at the end
+    const from = p.x; p.x += p.face * 150; clampX(p); p.dodge = 4;
+    for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x + q.w > from && q.x < p.x + p.w) || (p.face < 0 && q.x < from + p.w && q.x + q.w > p.x)) && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 12, { stun: 16, hitstop: 5 });
+    p.atkBox = { t: 5, dmg: 12, stun: 16, hs: 5, unb: false, yMode: 0, face: p.face, hit: new Set() };
+  } else if (p.char === 1) { // assassin 背刺: blink behind the nearest foe and cut
+    let best = null, bd = 430;
+    for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } }
+    if (best) { p.x = best.x - best.face * (best.w + 16); clampX(p); p.face = best.face; p.dodge = 4; p.atkBox = { t: 6, dmg: 11, stun: 14, hs: 5, unb: false, yMode: 0, face: p.face, hit: new Set() }; }
+    else { p.x += p.face * 120; clampX(p); }
+  } else if (p.char === 2) { // mage 冰環: freezing ring — light damage, long stun
+    for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 135) hurt(g, p, q, 7, { stun: 30, hitstop: 5 });
+    g.hitstop = Math.max(g.hitstop, 4);
+  } else { // brute 震地: ground slam — unblockable to anyone standing nearby
+    for (const q of g.players) if (q !== p && q.alive && q.onGround && Math.abs(q.x - p.x) < 175 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 10, { stun: 18, hitstop: 6, unblock: true });
+    g.hitstop = Math.max(g.hitstop, 5);
+  }
+}
 function stepGame(g, inputFor) {
   if (g.hitstop > 0) { g.hitstop--; return; }
   if (!g.over) {
@@ -159,7 +181,7 @@ function stepGame(g, inputFor) {
     const inp = inputFor(p), c = CHARS[p.char];
     if (p.alive && p.onGround && p.stun <= 0) faceNearest(g, p); // fighters always face their opponent; forward/back are opponent-relative
     p.hist.push({ d: inp.d ? 1 : 0, f: ((inp.r && p.face > 0) || (inp.l && p.face < 0)) ? 1 : 0, bk: ((inp.l && p.face > 0) || (inp.r && p.face < 0)) ? 1 : 0 }); if (p.hist.length > 48) p.hist.shift();
-    if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) { p.stun--; if (!p.stun) p.stunGrace = 25; } if (p.stunGrace > 0) p.stunGrace--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--; if (p.dropT > 0) p.dropT--; if (p.techCd > 0) p.techCd--; if (p.haste > 0) p.haste--;
+    if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) { p.stun--; if (!p.stun) p.stunGrace = 25; } if (p.stunGrace > 0) p.stunGrace--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--; if (p.dropT > 0) p.dropT--; if (p.techCd > 0) p.techCd--; if (p.skillCd > 0) p.skillCd--; if (p.haste > 0) p.haste--;
     p.block = (inp.b && p.onGround && p.stun <= 0) ? 6 : Math.max(0, p.block - 1);
     if (p.stun <= 0) {
       const sp = c.speed * (p.block > 0 || p.charging ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1) * (p.haste > 0 ? 1.3 : 1); // burst/haste speed
@@ -191,7 +213,7 @@ function stepGame(g, inputFor) {
         else if (fwdHeld) { // 特殊技 fwd+attack: dash strike
           p.x += p.face * 55; clampX(p); p.atkCd = 24; p.atkT = 8;
           if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 11, owner: p.i, dmg: c.dmg + 2, life: 60 });
-          else p.atkBox = { t: 6, dmg: c.dmg + 2, stun: 13, hs: 4, unb: false, yMode: 0, face: p.face, hit: new Set() };
+          else p.atkBox = { t: 6, dmg: c.dmg + 2, stun: 16, hs: 4, unb: false, yMode: 0, face: p.face, hit: new Set() };
         }
         else if (backHeld) { // 特殊技 back+attack: anti-air slash (hits high)
           p.atkCd = 24; p.atkT = 8;
@@ -200,7 +222,7 @@ function stepGame(g, inputFor) {
         }
         else if (inp.d && !p.onGround) { // 俯衝斬 dive slash: fast-fall strike that hits opponents below
           p.vy = Math.max(p.vy, 14); p.vx = p.face * 3; p.atkCd = 24; p.atkT = 8; p.mp = Math.min(100, p.mp + 2);
-          p.atkBox = { t: 7, dmg: c.dmg + 2, stun: 14, hs: 5, unb: false, yMode: 2, face: p.face, hit: new Set() };
+          p.atkBox = { t: 7, dmg: c.dmg + 2, stun: 16, hs: 5, unb: false, yMode: 2, face: p.face, hit: new Set() };
         }
         else if (inp.d) { // 掃腿 sweep: low, unblockable, trips
           p.atkCd = 24; p.atkT = 8;
@@ -209,7 +231,7 @@ function stepGame(g, inputFor) {
         } else {
           p.atkCd = p.char === 1 ? 14 : 20; p.atkT = 8; p.mp = Math.min(100, p.mp + 2);
           if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: c.dmg, life: 60 });
-          else p.atkBox = { t: 6, dmg: c.dmg, stun: 10, hs: 4, unb: false, yMode: 0, face: p.face, hit: new Set() };
+          else p.atkBox = { t: 6, dmg: c.dmg, stun: 14, hs: 4, unb: false, yMode: 0, face: p.face, hit: new Set() };
         }
       }
       if (p.charging) { // 蓄力重擊 charged heavy: hold U to charge (slows you down), release to fire, full charge +45%
@@ -217,10 +239,10 @@ function stepGame(g, inputFor) {
         else { const mult = 1 + 0.45 * (p.chargeT / 55), ct = p.chargeT; p.charging = 0; p.chargeT = 0;
           if (p.atkCd <= 0) { p.atkCd = 32; p.atkT = 10;
             if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 8, vy: 0, grav: 0, owner: p.i, dmg: Math.round(c.dmg * 1.8 * mult), life: 60, heavy: 1, kind: "fire" });
-            else { p.mp = Math.min(100, p.mp + 2); p.atkBox = { t: 7, dmg: Math.round(c.dmg * 1.8 * mult), stun: 16, hs: 6 + Math.round(ct / 12), unb: false, yMode: 0, face: p.face, hit: new Set() }; } } }
+            else { p.mp = Math.min(100, p.mp + 2); p.atkBox = { t: 7, dmg: Math.round(c.dmg * 1.8 * mult), stun: 20, hs: 6 + Math.round(ct / 12), unb: false, yMode: 0, face: p.face, hit: new Set() }; } } }
       }
       if (!threw && edge(p, inp, "h") && p.atkCd <= 0 && !p.charging) { p.charging = 1; p.chargeT = 0; p.cancelWin = 0; }
-      if (edge(p, inp, "t")) tech2(g, p); // one-press move 2 — always available, no combo needed
+      if (edge(p, inp, "t")) { if (inp.d && p.onGround) skill3(g, p); else tech2(g, p); } // move 2; holding down turns it into skill 3 (two inputs max)
       if (edge(p, inp, "g")) { const t = tierOf(p.mp); if (t) signature(g, p, t.D, t.cost); } // one-press signature at whatever tier the gauge holds
       if (edge(p, inp, "s") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; let done = false;
         const fwdH = (inp.r && p.face > 0) || (inp.l && p.face < 0), bkH = (inp.l && p.face > 0) || (inp.r && p.face < 0);
