@@ -46,7 +46,7 @@ function mkPlayer(seat, kind, char) {
   return { i: seat, char: ci, kind, x: SPAWN[seat], y: FLOOR - 46, w: 34, h: 46, vx: 0, vy: 0,
     face: seat < 2 ? 1 : -1, hp: c.hp, maxhp: c.hp, mp: 0, alive: true, onGround: false, jumps: c.jumps,
     stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, skillCd: 0, slowT: 0, dragonT: 0, armT: 0, haste: 0,
-    diveT: 0, diveHit: null, grabT: 0, grabTarget: -1, grabbedBy: -1, vortexT: 0, skyPend: 0, chainStage: 0, chainWin: 0, rollT: 0, fBox: null, pressPend: 0, bufT: 0, bufD: 0,
+    diveT: 0, diveHit: null, grabT: 0, grabTarget: -1, grabbedBy: -1, vortexT: 0, skyPend: 0, chainStage: 0, chainWin: 0, rollT: 0, fBox: null, pressPend: 0, bufT: 0, bufD: 0, frz: null,
     loadout: null, runes: null, rk: "", minors: [], conq: 0, conqT: 0, elec: {}, cometCd: 0, graspT: 0, shield1: 0, invisT: 0, counterT: 0, poisonNext: 0, poisonNextT: 0, poisonSrc: -1, poisonT: 0, poisonTick: 0, berserkT: 0, slamPend: 0, rf: "", rfT: 0, phaseT: 0, windT: 0, atkBox: null, stunGrace: 0, dodgeDir: 1, dropT: 0, chargeT: 0, charging: 0, tapL: -99, tapR: -99, dHold: 0, prevIn: blankIn() };
 }
 function clampX(p) { p.x = Math.max(0, Math.min(W - p.w, p.x)); }
@@ -83,7 +83,7 @@ function hurt(g, att, def, dmg, opts) {
   if (opts.launch && def.alive && !(def.block > 0 && !opts.unblock)) { def.vy = -11.5; def.onGround = false; } // 星龍拳 launch: straight UP into a juggle — vertical only, x never moves (zero-knockback rule kept); a blocked fist does not launch
   // *** NO KNOCKBACK — hits never move the victim (the game's core rule) ***
   att.mp = Math.min(100, att.mp + (opts.mpGain || 8)); att.combo++; att.comboT = 50; att.cancelWin = 40; // cancel window: a connected hit can chain straight into the next move
-  g.hitstop = Math.max(g.hitstop, opts.hitstop || 4);
+  g.hitstop = Math.max(g.hitstop, (opts.hitstop || 4) * (process.env.AC_TEST_HITSTOP_X10 === "1" ? 10 : 1)); // AC_TEST_HITSTOP_X10: test-only freeze stretcher (B-1 suite); never set in production
   // ---- rune on-hit triggers (runeFx hits — electrocute bonus, counters, poison ticks — never chain further) ----
   if (!opts.runeFx && att.minors && d > 0) {
     if (att.rk === "conqueror") { att.conq = Math.min(6, att.conq + 1); att.conqT = 180; if (att.conq >= 6) att.hp = Math.min(CHARS[att.char].hp, att.hp + 2); }
@@ -315,7 +315,9 @@ function skill3(g, p) { // 技能3 (down + move-2 key): the move comes from the 
 }
 function stepGame(g, inputFor) {
   if (g.shakeT > 0) g.shakeT--;
-  if (g.hitstop > 0) { g.hitstop--; return; }
+  if (g.hitstop > 0) { g.hitstop--;
+    for (const p of g.players) { const fi = inputFor(p); if (fi) { if (!p.frz) p.frz = {}; for (const k in fi) if (fi[k]) p.frz[k] = 1; } } // B-1: OR-accumulate inputs during hitstop so a press that starts+ends inside the freeze is still seen on the resume tick
+    return; }
   if (!g.over) {
     if (g.pendingEnd) { const pe = g.pendingEnd; g.pendingEnd = null; g.roundWinner = pe.winner; g.roundReason = pe.reason; if (pe.winner >= 0) g.wins[pe.winner] = (g.wins[pe.winner] || 0) + 1; g.roundEndT = 170; }
     if (g.roundEndT > 0) { g.roundEndT--; if (g.roundEndT <= 0) { if ((g.wins[g.roundWinner] || 0) >= 2) { g.over = true; g.winner = g.roundWinner; } else resetRound(g); } return; }
@@ -337,7 +339,8 @@ function stepGame(g, inputFor) {
   for (const p of g.players) {
     if (!p.alive) continue;
     if (p._held) { p._held = 0; continue; }
-    const inp = inputFor(p), c = CHARS[p.char];
+    let inp = inputFor(p); const c = CHARS[p.char];
+    if (p.frz) { inp = Object.assign({}, inp, p.frz); p.frz = null; } // B-1: replay anything pressed during hitstop
     if (p.alive && p.onGround && p.stun <= 0) faceNearest(g, p); // fighters always face their opponent; forward/back are opponent-relative
     p.hist.push({ d: inp.d ? 1 : 0, f: ((inp.r && p.face > 0) || (inp.l && p.face < 0)) ? 1 : 0, bk: ((inp.l && p.face > 0) || (inp.r && p.face < 0)) ? 1 : 0 }); if (p.hist.length > 48) p.hist.shift();
     if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) { p.stun--; if (!p.stun) p.stunGrace = 25; } if (p.stunGrace > 0) p.stunGrace--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--; if (p.dropT > 0) p.dropT--; if (p.techCd > 0) p.techCd--; if (p.skillCd > 0) p.skillCd--; if (p.slowT > 0) p.slowT--; if (p.dragonT > 0) p.dragonT--; if (p.armT > 0) p.armT--; if (p.haste > 0) p.haste--;
@@ -365,7 +368,7 @@ function stepGame(g, inputFor) {
     if (p.vortexT > 0) p.vortexT--;
     for (const o of g.players) if (o !== p && o.alive && o.vortexT > 0 && p.dodge <= 0 && Math.abs(p.x - o.x) < 200 && Math.abs(p.y - o.y) < 90) { const dir = Math.sign(o.x - p.x) || p.face; const away = dir > 0 ? p.prevIn.l : p.prevIn.r; p.x += dir * (away ? 0.5 : 1.15); clampX(p); } // 狂噬旋渦: fine-pull, halved when the victim walks against it
     p.block = (inp.b && p.onGround && p.stun <= 0) ? 6 : Math.max(0, p.block - 1);
-    if (edge(p, inp, "t")) { p.bufT = 11; p.bufD = (inp.d && p.onGround) ? 1 : 0; } // skill-key press buffer: 11 ticks stored, capture tick consumes one decrement -> true 10-tick (~167ms) window: a press eaten by stun/cooldown is remembered, not lost
+    if (edge(p, inp, "t")) { p.bufT = 11; p.bufD = (inp.d && p.onGround) ? 1 : 0; } // skill-key press buffer: 11 ticks stored, capture tick consumes one decrement -> true 10-tick (~167ms) window AFTER the player can act again (bufT does not decay during stun, so a press made mid-stun is held for the rest of the stun plus the window): a press eaten by stun/cooldown is remembered, not lost
     if (p.stun <= 0) {
       const sp = c.speed * (p.block > 0 || p.charging ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1) * (p.haste > 0 ? 1.3 : 1) * (p.slowT > 0 ? 0.55 : 1) * (p.windT > 0 ? 1.18 : 1) * (p.phaseT > 0 ? 1.12 : 1) * (p.berserkT > 0 ? 1.2 : 1); // shadow-wave slow + rune speed windows
       if (inp.d && p.onGround) { p.vx = 0; } // crouch: rooted, sets up sweep / 波動 motion
