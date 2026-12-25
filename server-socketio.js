@@ -745,7 +745,7 @@ io.on("connection", (socket) => {
     if (member.seat !== hostSeat(room)) { socket.emit("error", { type: "error", reason: "not_host" }); return; }
     const humans = connectedHumans(room);
     let aiCount = (msg && Number.isFinite(msg.aiCount)) ? Math.max(0, Math.min(3, Math.floor(msg.aiCount))) : (msg && msg.aiFill ? 3 : 0); // host picks 0-3 NPCs; legacy aiFill=true means fill all free seats
-    if (humans < 2) { socket.emit("error", { type: "error", reason: "need_2_humans" }); return; } // BOSS rule: at least 2 real humans, NPCs never unlock a solo start
+    if (humans + Math.min(aiCount, 4 - humans) < 2) { socket.emit("error", { type: "error", reason: "need_opponent" }); return; } // BOSS rule (revised 2026-12-25 late): a match needs at least 2 fighters - 1 human + >=1 NPC is fine, a lone human with 0 NPC is not
     beginLoadout(room, aiCount);
   });
   socket.on("runes", (msg) => {

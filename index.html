@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Arena Clash — 四人對戰（血量制・唔擊退）</title>
 <style>
- body{margin:0;overflow-x:hidden;background:#0b0b10;color:#eee;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;touch-action:manipulation}
+ body{margin:0;overflow-x:hidden;background:#0b0b10;color:#eee;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100dvh;touch-action:manipulation}
  h1{font-size:18px;margin:10px 0 4px;text-align:center}
  #stage{position:relative;width:min(98vw,960px,177.78dvh);touch-action:none}
  canvas{background:#14141d;border:2px solid #333;box-shadow:0 0 40px rgba(0,0,0,.9);width:100%;height:auto;display:block}
@@ -14,12 +14,13 @@
  button{cursor:pointer} button:hover{background:#33364a}
  button.on{background:#2c5f8a;border-color:#7fd4ff}
  .info{font-size:13px;color:#aaa;text-align:center;line-height:1.7;max-width:960px;padding:0 10px 14px}
- #net{color:#7fd4ff;font-size:14px;min-height:20px;text-align:center}
+ #net{color:#7fd4ff;font-size:13px;min-height:18px;text-align:center}
  /* ---- game menu overlay (open menu over the canvas) ---- */
- #menuOverlay{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(8,8,14,.72);backdrop-filter:blur(2px)}
- #menuOverlay h1{font-size:30px;margin:0 0 2px;text-shadow:0 2px 14px #000}
- #menuOverlay .sub{color:#9fb6c9;font-size:13px;margin-bottom:6px}
- .mbtn{width:min(78%,320px);font-size:17px;padding:12px 10px;border-radius:10px;background:#22232e;border:1px solid #5a6a86}
+ #menuOverlay{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;overflow-y:auto;padding:10px 6px;box-sizing:border-box;background:rgba(8,8,14,.72);backdrop-filter:blur(2px)}
+ #menuOverlay h1{font-size:20px;margin:0 0 2px;text-shadow:0 2px 14px #000}
+ #menuOverlay .sub{color:#9fb6c9;font-size:12px;margin-bottom:4px}
+ .mbtn{width:min(78%,320px);font-size:14.5px;padding:8px;min-height:40px;box-sizing:border-box}
+.mbtn.primary{min-height:44px}border-radius:10px;background:#22232e;border:1px solid #5a6a86}
  .mbtn:hover{background:#2e3350}
  .mbtn.primary{background:#2c5f8a;border-color:#7fd4ff}
  .mbtn:disabled{opacity:.38;cursor:default}
@@ -39,7 +40,7 @@
  #escPanel{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;background:rgba(6,6,12,.92);overflow-y:auto;padding:18px 12px}
  #escPanel.open{display:flex}
  #escPanel h2{margin:2px 0 4px;font-size:19px}
- #gearBtn{position:absolute;top:8px;right:8px;z-index:7;width:38px;height:38px;border-radius:50%;padding:0;font-size:18px;background:rgba(20,20,32,.6)}
+ #gearBtn{position:absolute;top:8px;right:8px;z-index:7;width:40px;height:40px;border-radius:50%;padding:0;font-size:18px;background:rgba(20,20,32,.6)}
  .info{font-size:13px;color:#aaa;text-align:center;line-height:1.7;max-width:700px;padding:0 6px}
  #devBadge{color:#ffd23f;font-size:13px}
  /* ---- touch controls (auto-shown on phone / iPad, hidden on desktop) ---- */
@@ -94,31 +95,40 @@
 .csCard:active{transform:scale(1.05)}
 .csCard.sel{border-color:#ffd23f;box-shadow:0 0 16px rgba(255,210,63,.55);transform:scale(1.04)}
 .csCard.def{border-style:dashed}
-.csArt{width:100%;display:flex;align-items:center;justify-content:center;border-radius:10px;padding:2px 0}
+.csArt{width:100%;display:flex;align-items:center;justify-content:center;border-radius:10px;padding:2px 0;flex:0 1 auto;min-height:0;overflow:hidden}
 .csCard canvas{width:104px;height:104px;image-rendering:pixelated;filter:brightness(1.25) contrast(1.05)}
-.csName{font-size:19px;font-weight:bold;color:#fff}
-.csTag{font-size:12.5px;font-weight:bold;margin:1px 0 3px}
-.csLine{font-size:12px;color:#cfd4e6;line-height:1.4}
+.csName{font-size:15px;font-weight:bold;color:#fff;flex:0 0 auto}.csTag,.csLine,.csSw{flex:0 0 auto}
+.csTag{font-size:11.5px;font-weight:bold;margin:1px 0 2px}
+.csLine{font-size:11.5px;color:#cfd4e6;line-height:1.35}
 .csSw{font-size:11.5px;color:#9fb4d8;line-height:1.35;margin-top:2px}
-.csBtns{margin-top:auto;padding-top:6px;display:flex;gap:6px;justify-content:center;width:100%}
-.csBtns button{flex:1 1 0;font-size:14px;padding:5px 4px;border-radius:8px;border:1px solid #8a8fb0;background:#262640;color:#ffe9a8;cursor:pointer;min-height:44px}
+.csBtns{margin-top:auto;padding-top:6px;display:flex;gap:6px;justify-content:center;width:100%;flex:0 0 auto}
+.csBtns button{flex:1 1 0;font-size:14px;padding:5px 4px;border-radius:8px;border:1px solid #8a8fb0;background:#262640;color:#ffe9a8;cursor:pointer;height:44px;min-height:44px}
 /* L1: moves/signature modal - solid panel, dim backdrop, own scroll, sticky close */
 #csOverlay{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:60;align-items:center;justify-content:center}
 #csPanel{width:min(560px,94dvw);max-height:92dvh;background:#14141f;border:2px solid #55557a;border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
-#csPanelHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 6px 5px 14px;border-bottom:1px solid #33334d;font-weight:bold;color:#ffe9a8;font-size:16px}
+#csPanelHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 6px 5px 14px;border-bottom:1px solid #33334d;font-weight:bold;color:#ffe9a8;font-size:15px}
 #btnCsClose{width:44px;height:44px;flex:0 0 auto;font-size:17px;border-radius:10px;border:1px solid #8a8fb0;background:#262640;color:#fff;cursor:pointer}
-#csPanelBody{overflow-y:auto;min-height:0;padding:10px 14px}
+#csPanelBody{overflow-y:auto;min-height:0;padding:10px 12px}
 #csOvCanvas{display:block;margin:0 auto 8px;max-width:100%;height:auto;background:radial-gradient(ellipse at 50% 60%,#23233c,#0b0b16);border:2px solid #55557a;border-radius:12px}
-#csOvTxt{color:#e8eaf6;font-size:14px;line-height:1.55;text-align:left}
+#csOvTxt{color:#e8eaf6;font-size:14px;line-height:1.5;text-align:left}
 #csPanelFoot{padding:8px;border-top:1px solid #33334d;text-align:center}
 #btnCsClose2{min-width:150px;min-height:44px}
 .mvSec{font-weight:bold;color:#9fd0ff;margin:9px 0 2px}
-.mvRow{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07)}
-.mvChip{flex:0 0 auto;background:#26264a;border:1px solid #6a6fa8;border-radius:7px;padding:2px 7px;font-size:13px;color:#ffe9a8;white-space:nowrap}
+.mvRow{display:flex;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.mvChip{flex:0 0 auto;background:#26264a;border:1px solid #6a6fa8;border-radius:7px;padding:2px 6px;font-size:12.5px;color:#ffe9a8;white-space:nowrap}
 .mvTxt{flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+/* F1-F4 (follow-up round): room-state separation, toast errors, short room line, card badges */
+#toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:94dvw;background:#3a1420;border:1px solid #ff7a7a;color:#ffd7d7;font-size:15px;line-height:1.4;padding:10px 16px;border-radius:10px;z-index:80;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.55)}
+#menuOverlay.inRoom #btnHost{display:none}
+#menuOverlay.inRoom #codeJoinRow{display:none}
+#menuOverlay:not(.inRoom) #lobbyBar{display:none}
+#roomCodeLine{white-space:nowrap}
+#menuOverlay.inLobby #net:empty{display:none}
+.csBadges{min-height:21px;display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-bottom:2px;flex:0 0 auto}
+.csBadge{border:2px solid #555;border-radius:7px;padding:1px 6px;font-size:11px;background:rgba(0,0,0,.35);white-space:nowrap}
 /* L2: lobby top bar + one-screen in-room state */
 #lobbyBar{display:flex;gap:6px;width:min(96dvw,880px)}
-#lobbyBar .mbtn{flex:1 1 0;width:auto;min-height:46px;font-size:14.5px;padding:5px 2px;white-space:nowrap}
+#lobbyBar .mbtn{flex:1 1 0;width:auto;min-height:44px;font-size:13.5px;padding:4px 2px;white-space:nowrap}
 #menuOverlay.inLobby{position:fixed;inset:0;height:100dvh;justify-content:flex-start;gap:5px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden;background:rgba(8,8,14,.9)}
 #menuOverlay.inLobby h1{display:none}
 #menuOverlay.inLobby>.sub{display:none}
@@ -127,14 +137,15 @@
 #menuOverlay.inLobby #csCards{flex:1 1 auto;min-height:0}
 #menuOverlay.inLobby .csCard{height:100%}
 #menuOverlay.inLobby #npcRow{margin-top:0}
-#menuOverlay.inLobby #npcRow .mbtn{min-height:44px}
+#menuOverlay.inLobby #npcRow .mbtn{min-height:40px}
 #menuOverlay.inLobby #lineupLine{display:inline-block;margin:0 0 0 8px}
 @media (max-height:430px){ .csSw{display:none} .csCard canvas{width:92px;height:92px} }
-@media (max-height:375px){ .csCard canvas{width:88px;height:88px} .csName{font-size:17px} .csLine{display:none} #lobbyBar .mbtn{min-height:44px} }
+@media (max-height:375px){ .csCard canvas{width:88px;height:88px} .csLine{display:none} #lobbyBar .mbtn{min-height:44px} }
 </style>
 </head>
 <body>
 <input type="hidden" id="serverUrl" value="">
+ <div id="toast" style="display:none"></div>
 <input type="hidden" id="roomCode" value="">
 <div id="stage">
  <canvas id="cv" width="960" height="540"></canvas>
@@ -153,9 +164,9 @@
   <div id="codeJoinRow" style="margin-top:8px"><input id="roomCodeIn" maxlength="8" placeholder="朋友俾你嘅房號" style="width:160px;padding:9px;border-radius:8px;border:1px solid #555;background:#1c2130;color:#fff;font-size:16px;text-transform:uppercase"> <button class="mbtn" id="btnCodeJoin">🚪 用房號入房</button></div>
   <button class="mbtn" id="btnChar" style="display:none">🔄 換角色：騎士</button>
   <div id="roleInfo" class="sub" style="display:none"></div>
-  <div id="npcRow" style="display:none;margin-top:8px;font-size:15px;color:#ddd">🤖 NPC 補位 <button class="mbtn" id="npcMinus" style="width:40px;padding:3px 0">－</button> <b id="npcCount" style="font-size:17px">0</b> <button class="mbtn" id="npcPlus" style="width:40px;padding:3px 0">＋</button><div id="lineupLine" style="font-size:13px;color:#aaa;margin-top:4px"></div></div>
+  <div id="npcRow" style="display:none;margin-top:6px;font-size:14px;color:#ddd">🤖 NPC 補位 <button class="mbtn" id="npcMinus" style="width:40px;height:40px;min-height:40px;padding:0;font-size:17px">－</button> <b id="npcCount" style="font-size:17px">0</b> <button class="mbtn" id="npcPlus" style="width:40px;height:40px;min-height:40px;padding:0;font-size:17px">＋</button><div id="lineupLine" style="font-size:13px;color:#aaa;margin-top:4px"></div></div>
   <div id="charSel" style="display:none">
-   <div id="csBar"><div id="roomCodeLine" style="display:none;font-size:15px;color:#ffe9a8"></div><div id="csRoster"></div></div>
+   <div id="csBar"><div id="roomCodeLine" style="display:none;font-size:15px;color:#ffe9a8"></div></div>
    <div id="csCards"></div>
   </div>
   <div id="csOverlay" style="display:none">
@@ -256,10 +267,14 @@ function punchZoom(z,wx,wy,t){ zoomZ=Math.max(zoomZ===1?0:zoomZ,z); zoomFx=wx; z
 let mode="offline"; // offline | host | guest
 let mySlot=0, remoteInputs={}; // host: slot->input ; guest: my input sent
 let aiNpcCount=0; // host-picked NPC fill count (BOSS: default 0 = all humans)
+let toastTimer=null;
+function showToast(msg, ms){ const t=document.getElementById("toast"); if(!t)return; t.textContent=msg; t.style.display=""; if(toastTimer)clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.style.display="none"; }, ms||3000); }
+let srvRoomCode="";
+function renderRoomLine(){ const rcl=document.getElementById("roomCodeLine"); if(!rcl||!srvRoomCode)return; rcl.style.display=""; const n=Math.max(1, srvRoster.length); const me=mySlot>=0?(mySlot===srvHostSeat?"（房主：你・P"+(mySlot+1)+"）":"（你：P"+(mySlot+1)+"）"):""; rcl.innerHTML="🏠 房號：<b>"+srvRoomCode+"</b>"+me+"・真人 "+n+"/4"; }
 function aiFillOn(){ return aiNpcCount>0; }
 function npcHumans(){ return mode==="server" ? Math.max(1, srvRoster.length) : humanCount(); }
 function npcMax(){ return Math.max(0, 4 - npcHumans()); }
-function renderNpcRow(){ aiNpcCount=Math.max(0, Math.min(aiNpcCount, npcMax())); const c=document.getElementById("npcCount"); if(c)c.textContent=aiNpcCount; const l=document.getElementById("lineupLine"); if(l){ const h=npcHumans(); l.textContent="今局陣容：真人 "+h+(aiNpcCount>0?(" ＋ NPC "+aiNpcCount+"（共 "+(h+aiNpcCount)+" 人）"):"（全真人）"); } }
+function renderNpcRow(){ aiNpcCount=Math.max(0, Math.min(aiNpcCount, npcMax())); const c=document.getElementById("npcCount"); if(c)c.textContent=aiNpcCount; const l=document.getElementById("lineupLine"); if(l){ const h=npcHumans(); l.textContent="共 "+(h+aiNpcCount)+" 人"; } }
 function resetGame(partsList){ players=partsList.map(pt=>{ const p=mkPlayer(pt.slot); p.kind=pt.kind; p.ai=(pt.kind==="ai"); p.human=!p.ai; return p; });
  projs=[]; parts=[]; timer=99*60; winner=-1; state="fight"; }
 function buildParticipants(){
@@ -762,7 +777,7 @@ function draw(){ for(const p of players)if(p.flinchT>0)p.flinchT--;
  if(srvKo){ ctx.fillStyle="rgba(0,0,0,.45)"; ctx.fillRect(0,205,960,120); ctx.fillStyle="#ff5340"; ctx.font="bold 52px sans-serif"; ctx.textAlign="center"; ctx.fillText(srvKo.r==="time"?"⏰ TIME UP":"💥 K.O.!",480,268); ctx.fillStyle="#fff"; ctx.font="bold 19px sans-serif"; ctx.fillText(srvKo.w>=0?("P"+(srvKo.w+1)+" 贏咗第 "+srvKo.rd+" 回合"):"",480,302); ctx.textAlign="left"; }
  if(introT>0){ introT--; ctx.fillStyle="rgba(0,0,0,.35)"; ctx.fillRect(0,220,960,100); ctx.fillStyle=introT>45?"#fff":"#ffd23f"; ctx.font="bold 44px sans-serif"; ctx.textAlign="center"; ctx.fillText(introT>45?"⚔️ READY…":"🔥 FIGHT!",480,282); ctx.textAlign="left"; }
  if(state==="over"){ ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(0,200,960,140); ctx.fillStyle="#ffd23f"; ctx.font="bold 34px sans-serif"; ctx.fillText(winner>=0?("🏆 P"+(winner+1)+" "+CHARS[winner].name+" 贏！"):"和局",480,262); ctx.fillStyle="#fff"; ctx.font="16px sans-serif"; ctx.fillText("撳 R 再嚟一局（線上由 Host 撳 R 會同步重開）",480,296); }
- if(state==="lobby"){ ctx.fillStyle="#fff"; ctx.font="bold 22px sans-serif"; ctx.fillText(mode==="host"?("🏠 房間等緊真人… 而家 "+humanCount()+"/4 人"+(humanCount()>=2?"，撳「開始對戰」開打！":"（至少2個真人先開得）")):"等 Host 開始…（房內真人會同步）",480,290); }
+ if(state==="lobby"){ ctx.fillStyle="#fff"; ctx.font="bold 22px sans-serif"; ctx.fillText(mode==="host"?("🏠 房間等緊真人… 而家 "+humanCount()+"/4 人"+((humanCount()+aiNpcCount)>=2?"，撳「開始對戰」開打！":"（加多個朋友或者 NPC 先開得）")):"等 Host 開始…（房內真人會同步）",480,290); }
  if(mode==="guest"&&state==="menu"){ ctx.fillStyle="#fff"; ctx.font="18px sans-serif"; ctx.fillText("等 Host 開始…",480,300); }
  ctx.textAlign="left";
 }
@@ -790,7 +805,7 @@ function showStartBtn(){ const b=document.getElementById("btnStart"); const srvO
 function enterLobby(){ state="lobby"; players=[mkPlayer(0)]; players[0].kind="human"; showStartBtn(); broadcastLobby(); }
 function broadcastLobby(){ if(mode==="host")netSend({t:"lobby",count:humanCount()}); }
 function startOnlineMatch(){
- if(humanCount()<2){ netEl.textContent="⚠️ 得 "+humanCount()+" 個真人 — 等多個朋友入房先開得"; return; }
+ if(humanCount()+aiNpcCount<2){ netEl.textContent="⚠️ 得你一個人 — 加返至少 1 個 NPC 先開到局"; return; }
  resetGame(buildParticipants()); netSend({t:"start"}); showStartBtn();
  netEl.textContent="🚀 開打！真人 "+humanCount()+" 人"+(aiNpcCount>0?(" + NPC "+aiNpcCount):"（全真人，冇AI）");
 }
@@ -836,10 +851,10 @@ function connect(code,asHost,watch){ connectWatch=!!watch; transport="sio"; ac()
 }
 function handleServerMsg(m,code){
  if(m.type==="joined"){ mode="server"; isSpectator=!!m.spectator; mySlot=m.spectator?-1:m.seat; srvPlayerId=m.playerId; srvHostSeat=m.hostSeat; if(!m.spectator){ sessionStorage.setItem("ac-pid",m.playerId); sessionStorage.setItem("ac-room",code); }
-   state=(m.phase==="fight")?"fight":"lobby"; players=[]; if(!m.spectator){ myChar=m.seat; myPicked=false; srvRoster=[]; const rcl=document.getElementById("roomCodeLine"); if(rcl){ rcl.style.display=""; rcl.innerHTML="🏠 房號：<b>"+m.roomId+"</b> — 話俾朋友聽，佢喺首頁入呢個房號就入到（或者 send 入房連結）"; } } syncCharBtn();
-   netEl.textContent=m.spectator?("👀 觀戰中：房 "+m.roomId+"（唔佔位、唔影響對局）"):("✅ 房 "+m.roomId+"｜你係 P"+(m.seat+1)+(m.seat===m.hostSeat?"（Host・你話事開局）":"")+"｜Server 權威同步中"); showStartBtn(); }
+   state=(m.phase==="fight")?"fight":"lobby"; players=[]; if(!m.spectator){ myChar=m.seat; myPicked=false; srvRoster=[]; srvRoomCode=m.roomId; renderRoomLine(); } syncCharBtn();
+   const mo2=document.getElementById("menuOverlay"); if(mo2&&mo2.classList)mo2.classList.add("inRoom"); netEl.textContent=m.spectator?("👀 觀戰中：房 "+m.roomId+"（唔佔位、唔影響對局）"):""; showStartBtn(); }
  else if(m.type==="roster"){ srvRoster=m.players||[]; renderNpcRow(); const mine=m.players.find(p=>p.seat===mySlot); if(mine&&mine.ch>=0){ myChar=mine.ch; myPicked=true; } syncCharBtn(); renderCharSel(); srvHostSeat=m.players.length?Math.min.apply(null,m.players.map(p=>p.seat)):-1;
-   if(mode==="server"&&state!=="fight")netEl.textContent="🏠 房內真人 "+m.players.length+"/4（P"+m.players.map(p=>p.seat+1).join("、P")+"）"+(mySlot===srvHostSeat?" — 撳「開始對戰」開打（至少2真人）":" — 等 Host 開局");
+   if(mode==="server"&&state!=="fight")renderRoomLine();
    showStartBtn(); }
  else if(m.type==="picks"){ if(m.phase==="runes"&&!isSpectator&&mySlot>=0){ loPicked=m.picked||[]; const panelOpen=document.getElementById("loPanel").style.display==="flex";
    if(!panelOpen&&!loDone)openLoadout("match",m.def,m.mine); // never reset an in-progress selection on later updates; never reopen after ✔
@@ -852,7 +867,7 @@ function handleServerMsg(m,code){
    fxRings.push({x:rp.x+rp.w/2,y:rp.y+20,r:6,life:16,col:sc});
    const nb=spent>=100?16:10; for(let bi=0;bi<nb;bi++){ const ba=Math.random()*6.283, bs=1.2+Math.random()*2.6; if(parts.length<345)parts.push({x:rp.x+rp.w/2,y:rp.y+20,vx:Math.cos(ba)*bs,vy:Math.sin(ba)*bs-0.5,life:15+Math.random()*9,col:bi<3?"#ffffff":sc}); } } const cn=rp?CHARS[rp.char].name:""; callout={ t:55, txt: spent>=100?("💥 "+cn+" 超必殺！！"):spent>=67?("🔥 "+cn+" 強化必殺！"):("✨ "+cn+" 必殺技！"), col: spent>=67?"#ff5340":"#ffd23f" }; if(spent>=67){ shake=Math.max(shake,7); try{SFX.ult();}catch(e){} } if(spent>=34&&rp){ punchZoom(spent>=100?1.35:spent>=67?1.25:1.15, rp.x+rp.w/2, rp.y+rp.h/2, spent>=67?30:20); rp.castT=14; fxRings.push({x:rp.x+rp.w/2,y:rp.y+rp.h/2,r:12,life:16,col:CHARS[rp.char].col}); } } lastMpMap[sp.seat]=sp.mp; } pushSnap(m); reconcile(m); if(m.roomPhase==="fight")state="fight"; else if(m.roomPhase==="over"){ state="over"; winner=m.winner; showStartBtn(); } }
  else if(m.type==="left"){ netEl.textContent="👋 P"+(m.seat+1)+" 離開咗（席位保留20秒等佢重連）"; }
- else if(m.type==="error"){ netEl.textContent="❌ "+(m.reason==="room_full"?"房已滿（4人）":m.reason==="need_2_humans"?"唔夠2個真人開唔到局":m.reason==="not_host"?"得 Host 可以開局":m.reason); }
+ else if(m.type==="error"){ showToast("❌ "+(m.reason==="room_full"?"房已滿（4人）":(m.reason==="need_opponent"||m.reason==="need_2_humans")?"得你一個人 — 加返至少 1 個 NPC，或者等朋友入房先開到局":m.reason==="not_host"?"得 Host 可以開局":m.reason)); }
 }
 
 // ---------- snapshot interpolation buffer (render 100 ms behind, keep last 10) + client prediction ----------
@@ -985,7 +1000,7 @@ let myPicked=false, srvRoster=[], csBuilt=false, csOvAnim=0;
 function pickChar(ci){ myChar=ci; myPicked=true; if(sio)sio.emit("char",{ch:ci}); try{ beep(660,0.06,"square",0.05,140); }catch(e){} renderCharSel(); }
 function buildCharSel(){ if(csBuilt)return; try{ const wrap=document.getElementById("csCards"); wrap.innerHTML="";
  CHARS.forEach((c,ci)=>{ const R=ROLES[ci]; const d=document.createElement("div"); d.className="csCard"; d.id="csCard"+ci;
-  d.innerHTML='<div class="csArt" style="background:radial-gradient(circle at 50% 62%, '+c.col+'59 0%, '+c.col+'26 46%, transparent 72%)"><canvas width="62" height="62"></canvas></div><div class="csName">'+c.name+'</div><div class="csTag" style="color:'+c.col+'">'+R.tag+'</div><div class="csLine">'+R.play+'</div><div class="csSw">'+R.strong+'<br>'+R.weak+'</div><div class="csBtns"><button data-pv="'+ci+'">⭐ 招牌</button><button data-mv="'+ci+'">📋 招式表</button></div>';
+  d.innerHTML='<div class="csBadges"></div><div class="csArt" style="background:radial-gradient(circle at 50% 62%, '+c.col+'59 0%, '+c.col+'26 46%, transparent 72%)"><canvas width="62" height="62"></canvas></div><div class="csName">'+c.name+'</div><div class="csTag" style="color:'+c.col+'">'+R.tag+'</div><div class="csLine">'+R.play+'</div><div class="csSw">'+R.strong+'<br>'+R.weak+'</div><div class="csBtns"><button data-pv="'+ci+'">⭐ 招牌</button><button data-mv="'+ci+'">📋 招式表</button></div>';
   d.onclick=()=>pickChar(ci);
   wrap.appendChild(d);
   const cv=d.querySelector("canvas"); const spr=SPR[ci]; if(spr&&spr.img){ const g=cv.getContext("2d"); g.imageSmoothingEnabled=false; g.drawImage(spr.img,0,0,cv.width,cv.height); }
@@ -994,13 +1009,7 @@ function buildCharSel(){ if(csBuilt)return; try{ const wrap=document.getElementB
  });
  csBuilt=true; renderCharSel(); }catch(e){} }
 function renderCharSel(){ if(!csBuilt)return; CHARS.forEach((c,ci)=>{ const d=document.getElementById("csCard"+ci); if(!d||!d.classList)return; d.classList.toggle("sel",ci===myChar&&myPicked); d.classList.toggle("def",ci===myChar&&!myPicked); });
- const rs=document.getElementById("csRoster"); if(!rs)return; let h="";
- for(let seat=0;seat<4;seat++){ const m=srvRoster.find(p=>p.seat===seat); const col=SEATCOLS[seat];
-  if(!m)h+='<div class="csSlot" style="border-color:#444">P'+(seat+1)+' 待加入</div>';
-  else if(!m.connected)h+='<div class="csSlot" style="border-color:'+col+'">P'+(seat+1)+' 重連中…</div>';
-  else if(m.ch<0)h+='<div class="csSlot" style="border-color:'+col+'">P'+(seat+1)+' 揀緊…</div>';
-  else h+='<div class="csSlot" style="border-color:'+col+'"><b style="color:'+col+'">P'+(seat+1)+'</b> '+CHARS[m.ch].name+(seat===mySlot?'（你）':'')+'</div>'; }
- rs.innerHTML=h; }
+ CHARS.forEach((c,ci)=>{ const d=document.getElementById("csCard"+ci); if(!d||!d.querySelector)return; const bd=d.querySelector(".csBadges"); if(!bd)return; bd.innerHTML=srvRoster.filter(p=>p.ch===ci).map(p=>{ const col=SEATCOLS[p.seat]; return '<span class="csBadge" style="border-color:'+col+';color:'+col+'">P'+(p.seat+1)+(p.seat===mySlot?'（你）':'')+(p.connected?'':' 重連中')+'</span>'; }).join(""); }); }
 document.getElementById("btnCsClose").onclick=()=>closeCsOv();
 const bcc2=document.getElementById("btnCsClose2"); if(bcc2)bcc2.onclick=()=>closeCsOv();
 function csOvShow(){ document.getElementById("csOverlay").style.display="flex"; }
@@ -1081,7 +1090,7 @@ document.getElementById("btnLoadout").onclick=()=>openLoadout("preset",null,null
 document.getElementById("btnLoClose").onclick=()=>{ if(loMode==="match"&&!loDone){ sendLoadout(); loDone=true; } closeLoadout(); };
 document.getElementById("btnLoDefault").onclick=()=>{ loSel={ ...loDefSkills(myChar), k:DEFR_C[myChar].k, m:DEFR_C[myChar].m.slice() }; renderLoadout(); loSync(); };
 document.getElementById("btnHost").onclick=()=>{ const code=genCode(); myRoomCode=code; document.getElementById("roomCode").value=code; connect(code,true); };
-async function joinByCode(){ const inp=document.getElementById("roomCodeIn"); const code=(inp.value||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8); if(code.length<4){ netEl.textContent="❌ 房號至少 4 個字 — 檢查下有冇打錯"; return; } netEl.textContent="🔎 搵緊房 "+code+"…"; try{ const r=await fetch("/room-exists?code="+encodeURIComponent(code)); const j=await r.json(); if(!j.exists){ netEl.textContent="❌ 搵唔到房 "+code+" — 間房唔存在，檢查房號有冇打錯，或者叫 Host 再 send 過連結"; return; } myRoomCode=code; document.getElementById("roomCode").value=code; connect(code,false); }catch(e){ netEl.textContent="❌ 連唔到 server，檢查網絡再試"; } }
+async function joinByCode(){ const inp=document.getElementById("roomCodeIn"); const code=(inp.value||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8); if(code.length<4){ showToast("❌ 房號至少 4 個字 — 檢查下有冇打錯"); return; } netEl.textContent="🔎 搵緊房 "+code+"…"; try{ const r=await fetch("/room-exists?code="+encodeURIComponent(code)); const j=await r.json(); if(!j.exists){ showToast("❌ 搵唔到房 "+code+" — 間房唔存在，檢查房號有冇打錯，或者叫 Host 再 send 過連結"); return; } myRoomCode=code; document.getElementById("roomCode").value=code; connect(code,false); }catch(e){ showToast("❌ 連唔到 server，檢查網絡再試"); } }
 document.getElementById("btnCodeJoin").onclick=joinByCode;
 const rciEl=document.getElementById("roomCodeIn"); if(rciEl&&rciEl.addEventListener)rciEl.addEventListener("keydown",e=>{ if(e.key==="Enter")joinByCode(); });
 document.getElementById("btnInvite").onclick=()=>{
@@ -1107,8 +1116,13 @@ document.getElementById("btnEscClose").onclick=()=>toggleEsc(false);
 addEventListener("keydown",e=>{ if(e.code==="Escape")toggleEsc(); });
 let menuShown=null;
 function syncMenu(){ const show=(state==="menu"||state==="lobby"||state==="over"); if(show!==menuShown){ menuShown=show; document.getElementById("menuOverlay").style.display=show?"flex":"none"; } }
-document.getElementById("npcMinus").onclick=()=>{ aiNpcCount=Math.max(0, aiNpcCount-1); renderNpcRow(); };
-document.getElementById("npcPlus").onclick=()=>{ aiNpcCount=Math.min(npcMax(), aiNpcCount+1); renderNpcRow(); };
+let npcLastStep=0;
+function npcStep(d){ const now=Date.now(); if(now-npcLastStep<450)return; npcLastStep=now; aiNpcCount=Math.max(0, Math.min(npcMax(), aiNpcCount+d)); renderNpcRow(); }
+const nmEl=document.getElementById("npcMinus"), npEl=document.getElementById("npcPlus");
+if(nmEl&&nmEl.addEventListener)nmEl.addEventListener("pointerdown",e=>{ e.preventDefault(); npcStep(-1); });
+if(npEl&&npEl.addEventListener)npEl.addEventListener("pointerdown",e=>{ e.preventDefault(); npcStep(1); });
+nmEl.onclick=()=>npcStep(-1);
+npEl.onclick=()=>npcStep(1);
 document.getElementById("btnStart").onclick=()=>{ if(mode==="server"){ netSend({type:"start"}); } else if(mode==="host")startOnlineMatch(); };
 addEventListener("keydown",e=>{ if(e.code==="KeyR"&&state==="over"){ if(mode==="host")startOnlineMatch(); else if(mode==="server"&&mySlot===srvHostSeat)netSend({type:"start",aiFill:aiFillOn()}); } });
 // ---------- main loop ----------
