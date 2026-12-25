@@ -14,7 +14,21 @@
  button{cursor:pointer} button:hover{background:#33364a}
  button.on{background:#2c5f8a;border-color:#7fd4ff}
  .info{font-size:13px;color:#aaa;text-align:center;line-height:1.7;max-width:960px;padding:0 10px 14px}
- #net{color:#7fd4ff;font-size:13px;min-height:18px}
+ #net{color:#7fd4ff;font-size:14px;min-height:20px;text-align:center}
+ /* ---- game menu overlay (open menu over the canvas) ---- */
+ #menuOverlay{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(8,8,14,.72);backdrop-filter:blur(2px)}
+ #menuOverlay h1{font-size:30px;margin:0 0 2px;text-shadow:0 2px 14px #000}
+ #menuOverlay .sub{color:#9fb6c9;font-size:13px;margin-bottom:6px}
+ .mbtn{width:min(78%,320px);font-size:17px;padding:12px 10px;border-radius:10px;background:#22232e;border:1px solid #5a6a86}
+ .mbtn:hover{background:#2e3350}
+ .mbtn.primary{background:#2c5f8a;border-color:#7fd4ff}
+ .mbtn:disabled{opacity:.38;cursor:default}
+ /* ---- ESC settings/info panel ---- */
+ #escPanel{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;background:rgba(6,6,12,.92);overflow-y:auto;padding:18px 12px}
+ #escPanel.open{display:flex}
+ #escPanel h2{margin:2px 0 4px;font-size:19px}
+ #gearBtn{position:absolute;top:8px;right:8px;z-index:7;width:38px;height:38px;border-radius:50%;padding:0;font-size:18px;background:rgba(20,20,32,.6)}
+ .info{font-size:13px;color:#aaa;text-align:center;line-height:1.7;max-width:700px;padding:0 6px}
  #devBadge{color:#ffd23f;font-size:13px}
  /* ---- touch controls (auto-shown on phone / iPad, hidden on desktop) ---- */
  #touch{position:absolute;inset:0;pointer-events:none;display:none;z-index:5}
@@ -30,35 +44,47 @@
 </style>
 </head>
 <body>
-<h1>⚔️ Arena Clash — 四人對戰（血量制・打人唔擊退・冇吹飛）</h1>
-<div class="row">
- <button id="btnLocal2">▶▶ 本地雙人對戰（真人 P1 vs P2）</button>
- <label style="font-size:13px;color:#aaa"><input type="checkbox" id="aiFill"> 🤖 AI補位（預設關 — 唔開就全真人）</label>
- <span id="net"></span>
-</div>
-<div class="row">
- <input id="serverUrl" size="26" value="">
- <button id="btnHost">🎮 開房（權威Server）</button>
- <button id="btnCloudHost">☁️ 雲端開房（外網・免server）</button>
- <button id="btnCloudJoin">☁️ 雲端入房</button>
- <input id="roomCode" size="8" placeholder="房號" style="text-transform:uppercase">
- <button id="btnJoin">🚪 入房</button>
- <button id="btnWatch">👀 觀戰入房</button>
- <button id="btnInvite">🔗 複製邀請連結</button>
- <button id="btnFull">⛶ 全螢幕</button>
- <button id="btnStart" style="display:none;background:#2c5f8a">🚀 開始對戰（Host）</button>
-</div>
-<div class="row">
- <span id="devBadge">偵測中…</span> <span id="pingEl" style="color:#7fd4ff;font-size:13px"></span>
- <span>操作方式：</span>
- <button data-cm="auto" class="cmBtn on">🤖 自動偵測</button>
- <button data-cm="desktop" class="cmBtn">⌨️ 電腦鍵盤</button>
- <button data-cm="phone" class="cmBtn">📱 手機觸控</button>
- <button data-cm="ipad" class="cmBtn">📟 iPad觸控</button>
- <button data-cm="gamepad" class="cmBtn">🎮 手掣</button>
-</div>
+<input type="hidden" id="serverUrl" value="">
+<input type="hidden" id="roomCode" value="">
 <div id="stage">
  <canvas id="cv" width="960" height="540"></canvas>
+ <button id="gearBtn" title="設定 / 玩法（ESC）">⚙️</button>
+ <div id="menuOverlay">
+  <h1>⚔️ Arena Clash</h1>
+  <div class="sub">四人對戰 ・ 血量制 ・ 冇擊退</div>
+  <div id="net">撳「開房」出連結，send 俾朋友入房</div>
+  <button class="mbtn primary" id="btnHost">🎮 開房（出連結）</button>
+  <button class="mbtn" id="btnInvite">🔗 複製入房連結</button>
+  <button class="mbtn" id="btnWatchInvite">👀 複製觀戰連結</button>
+  <button class="mbtn" id="btnLocal2">▶▶ 本地雙人對戰</button>
+  <button class="mbtn primary" id="btnStart" style="display:none">🚀 開始對戰（Host）</button>
+  <div class="sub">朋友開連結就自動入房 ・ ESC = 設定／玩法</div>
+ </div>
+ <div id="escPanel">
+  <h2>⚙️ 設定 ／ 玩法</h2>
+  <div><span id="devBadge">偵測中…</span> <span id="pingEl" style="color:#7fd4ff"></span></div>
+  <div>
+   <span style="font-size:13px;color:#aaa">操作方式：</span>
+   <button data-cm="auto" class="cmBtn on">🤖 自動</button>
+   <button data-cm="desktop" class="cmBtn">⌨️ 鍵盤</button>
+   <button data-cm="phone" class="cmBtn">📱 手機</button>
+   <button data-cm="ipad" class="cmBtn">📟 iPad</button>
+   <button data-cm="gamepad" class="cmBtn">🎮 手掣</button>
+  </div>
+  <label style="font-size:14px;color:#ccc"><input type="checkbox" id="aiFill"> 🤖 AI補位（預設關 — 唔開就全真人）</label>
+  <button class="mbtn" id="btnFull" style="width:min(60%,220px)">⛶ 全螢幕</button>
+  <div class="info" id="infoText">
+ <b>玩法同大亂鬥最唔同：</b>冇擊退、冇吹飛落台，場地有牆圍住。打中只會扣血＋短硬直＋頓幀，打到 <b>HP=0 先輸</b>，最後生存者贏；99秒到計時就最高HP贏。<br>
+ <b>⌨️ 電腦鍵盤</b> — P1：WASD移動/跳・J攻擊・K特殊・L格擋 ｜ P2：方向鍵・<b>.</b>攻擊・<b>/</b>特殊・<b>,</b>格擋<br>
+ <b>📱 手機觸控</b> — 左邊 ◀▶⬆ 移動/跳，右邊 攻擊／特殊／格擋 大圓掣（支援多點觸控：㩒住行同時㩒攻擊得）<br>
+ <b>📟 iPad觸控</b> — 同手機但按鈕自動放大，方便㩒；接埋藍牙鍵盤/手掣都照用得<br>
+ <b>🎮 手掣（Xbox/PS）</b> — 插上手掣自動啟用：左搖桿/十字鍵移動、A跳、X攻擊、Y特殊、B格擋（P1用1號手掣、P2用2號手掣）<br>
+ 打中人儲氣，氣滿100撳特殊變<b>絕招</b>。裝置會按螢幕闊度＋有冇觸控<b>自動偵測</b>，亦可喺上面手動切換。<br>
+ <b>4個角色各有特殊技：</b>🔵騎士 升龍斬｜🟣刺客 影襲穿身（可三段跳）｜🟢法師 遠程波＋新星爆｜🔴蛮獸 地震波（硬皮減傷）。<br>
+ <b>線上：</b>Host開房出4位房號 → 朋友開同一頁面入房號入房（2-4人，未滿由AI補位，朋友入嚟即刻頂替AI）。外網朋友：用「☁️ 雲端開房／入房」（PeerJS 免費公共雲端，唔使開server）。「🎮 權威Server」模式：server 自己計晒移動/攻擊/血量（用你俾嗰套房間+seat+20Hz架構），client 只傳輸入，改唔到血同位置，防作弊；開法：node server-authoritative.js，再開 http://localhost:8080。預設全真人：冇真人入房唔會開局，AI補位要自己開個剔先有。
+</div>
+  <button class="mbtn primary" id="btnEscClose" style="width:min(60%,220px)">返去（ESC）</button>
+ </div>
  <div id="touch">
   <div class="tcl left">
    <div class="tbtn" data-k="l">◀</div>
@@ -72,16 +98,7 @@
   </div>
  </div>
 </div>
-<div class="info">
- <b>玩法同大亂鬥最唔同：</b>冇擊退、冇吹飛落台，場地有牆圍住。打中只會扣血＋短硬直＋頓幀，打到 <b>HP=0 先輸</b>，最後生存者贏；99秒到計時就最高HP贏。<br>
- <b>⌨️ 電腦鍵盤</b> — P1：WASD移動/跳・J攻擊・K特殊・L格擋 ｜ P2：方向鍵・<b>.</b>攻擊・<b>/</b>特殊・<b>,</b>格擋<br>
- <b>📱 手機觸控</b> — 左邊 ◀▶⬆ 移動/跳，右邊 攻擊／特殊／格擋 大圓掣（支援多點觸控：㩒住行同時㩒攻擊得）<br>
- <b>📟 iPad觸控</b> — 同手機但按鈕自動放大，方便㩒；接埋藍牙鍵盤/手掣都照用得<br>
- <b>🎮 手掣（Xbox/PS）</b> — 插上手掣自動啟用：左搖桿/十字鍵移動、A跳、X攻擊、Y特殊、B格擋（P1用1號手掣、P2用2號手掣）<br>
- 打中人儲氣，氣滿100撳特殊變<b>絕招</b>。裝置會按螢幕闊度＋有冇觸控<b>自動偵測</b>，亦可喺上面手動切換。<br>
- <b>4個角色各有特殊技：</b>🔵騎士 升龍斬｜🟣刺客 影襲穿身（可三段跳）｜🟢法師 遠程波＋新星爆｜🔴蛮獸 地震波（硬皮減傷）。<br>
- <b>線上：</b>Host開房出4位房號 → 朋友開同一頁面入房號入房（2-4人，未滿由AI補位，朋友入嚟即刻頂替AI）。外網朋友：用「☁️ 雲端開房／入房」（PeerJS 免費公共雲端，唔使開server）。「🎮 權威Server」模式：server 自己計晒移動/攻擊/血量（用你俾嗰套房間+seat+20Hz架構），client 只傳輸入，改唔到血同位置，防作弊；開法：node server-authoritative.js，再開 http://localhost:8080。預設全真人：冇真人入房唔會開局，AI補位要自己開個剔先有。
-</div>
+
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 "use strict";
@@ -370,6 +387,7 @@ function loadSIO(cb, urlHttp){
  trySrc([urlHttp.replace(/\/$/,"")+"/socket.io/socket.io.js", "https://cdn.socket.io/4.8.1/socket.io.min.js"]);
 }
 let connectWatch=false;
+let sio=null, sioActive=false;
 function stopServerConn(){ if(sio){ try{ sio.disconnect(); }catch(e){} sio=null; } sioActive=false; }
 function connect(code,asHost,watch){ connectWatch=!!watch; transport="sio"; ac(); stopServerConn();
  const urlHttp=urlEl.value.trim().replace(/^ws:/,"http:").replace(/^wss:/,"https:");
@@ -511,29 +529,38 @@ function applySnap(m){
 let guestSendT=0;
 function startOffline(){ stopServerConn(); mode="offline"; transport="ws"; ac(); resetGame(buildParticipants()); }
 document.getElementById("btnLocal2").onclick=()=>startOffline();
-document.getElementById("btnHost").onclick=()=>{ const code=genCode(); document.getElementById("roomCode").value=code; connect(code,true); };
-document.getElementById("btnJoin").onclick=()=>{ const code=document.getElementById("roomCode").value.trim().toUpperCase(); if(!code){netEl.textContent="入房號先";return;} connect(code,false); };
-document.getElementById("btnWatch").onclick=()=>{ const code=document.getElementById("roomCode").value.trim().toUpperCase(); if(!code){netEl.textContent="入房號先";return;} isSpectator=true; connect(code,false,true); };
+let myRoomCode="";
+document.getElementById("btnHost").onclick=()=>{ const code=genCode(); myRoomCode=code; document.getElementById("roomCode").value=code; connect(code,true); };
 document.getElementById("btnInvite").onclick=()=>{
- const code=document.getElementById("roomCode").value.trim().toUpperCase();
- if(!code){ netEl.textContent="開咗房／入咗房先有邀請連結（房號嗰格要有房號）"; return; }
- if(!location.protocol.startsWith("http")){ netEl.textContent="⚠️ 而家係本地檔案開，條連結要嚟冇用 — 將遊戲放上 http 網址（例如部署後嘅公開網址）開房，先 copy 到真・邀請連結"; return; }
- const link=location.origin+location.pathname+"?join="+code;
+ if(!myRoomCode){ netEl.textContent="開咗房先有連結 — 撳「開房」先"; return; }
+ if(!location.protocol.startsWith("http")){ netEl.textContent="⚠️ 要用公開網址開房，條連結先有用"; return; }
+ const link=location.origin+location.pathname+"?join="+myRoomCode;
  if(navigator.clipboard)navigator.clipboard.writeText(link);
- netEl.textContent="🔗 邀請連結（已複製）："+link+" — 朋友撳入嚟會自動入呢間房，唔使打房號";
+ netEl.textContent="🔗 入房連結（已複製）："+link+" — send 俾朋友，佢撳入嚟自動入房";
+};
+document.getElementById("btnWatchInvite").onclick=()=>{
+ if(!myRoomCode){ netEl.textContent="開咗房先有連結 — 撳「開房」先"; return; }
+ const link=location.origin+location.pathname+"?watch="+myRoomCode;
+ if(navigator.clipboard)navigator.clipboard.writeText(link);
+ netEl.textContent="👀 觀戰連結（已複製）："+link+" — 撳入嚟睇戰，唔佔位";
 };
 function parseInvite(){ try{ const q=new URLSearchParams(location.search); return { join:(q.get("join")||"").toUpperCase(), watch:(q.get("watch")||"").toUpperCase() }; }catch(e){ return {join:"",watch:""}; } }
-(function autoInvite(){ const inv=parseInvite(); if(inv.watch){ document.getElementById("roomCode").value=inv.watch; isSpectator=true; connect(inv.watch,false,true); }
- else if(inv.join){ document.getElementById("roomCode").value=inv.join; connect(inv.join,false); } })();
-document.getElementById("btnCloudHost").onclick=()=>{ const code=genCode(); document.getElementById("roomCode").value=code; cloudHost(code); };
-document.getElementById("btnCloudJoin").onclick=()=>{ const code=document.getElementById("roomCode").value.trim().toUpperCase(); if(!code){netEl.textContent="入房號先";return;} cloudJoin(code); };
+(function autoInvite(){ const inv=parseInvite(); if(inv.watch){ myRoomCode=inv.watch; document.getElementById("roomCode").value=inv.watch; isSpectator=true; connect(inv.watch,false,true); }
+ else if(inv.join){ myRoomCode=inv.join; document.getElementById("roomCode").value=inv.join; connect(inv.join,false); } })();
+// ---------- ESC settings panel + menu overlay ----------
+function toggleEsc(force){ const p=document.getElementById("escPanel"); const open=(typeof force==="boolean")?force:!p.classList.contains("open"); p.classList.toggle("open",open); }
+document.getElementById("gearBtn").onclick=()=>toggleEsc();
+document.getElementById("btnEscClose").onclick=()=>toggleEsc(false);
+addEventListener("keydown",e=>{ if(e.code==="Escape")toggleEsc(); });
+let menuShown=null;
+function syncMenu(){ const show=(state==="menu"||state==="lobby"||state==="over"); if(show!==menuShown){ menuShown=show; document.getElementById("menuOverlay").style.display=show?"flex":"none"; } }
 document.getElementById("btnStart").onclick=()=>{ if(mode==="server"){ netSend({type:"start",aiFill:aiFillOn()}); } else if(mode==="host")startOnlineMatch(); };
 addEventListener("keydown",e=>{ if(e.code==="KeyR"&&state==="over"){ if(mode==="host")startOnlineMatch(); else if(mode==="server"&&mySlot===srvHostSeat)netSend({type:"start",aiFill:aiFillOn()}); } });
 // ---------- main loop ----------
 players=[]; // menu: no fake players shown — real people only
 detectDevice();
 function loop(){
- requestAnimationFrame(loop);
+ requestAnimationFrame(loop); syncMenu();
  if(mode==="guest"){
    // send my input ~30/s, render host snapshots (no local sim — host is authoritative)
    if(++guestSendT>=2){ guestSendT=0; netSend({t:"in",inp:readLocal(0)}); }
