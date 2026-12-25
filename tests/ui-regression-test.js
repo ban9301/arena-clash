@@ -41,6 +41,12 @@ try {
  w.fakeSocket.handlers['joined']({ seat:0, hostSeat:0, roomId:'ABCD', playerId:'p1', phase:'lobby', spectator:false });
  T('joined renders status (P1 Host)', /P1/.test(w.els['net'].textContent));
  T('menu overlay visible in lobby', w.els['menuOverlay'].style.display!=='none');
+ // Host Start button must actually emit 'start' over Socket.IO (the 09:21 user bug: netSend dropped it)
+ w.fakeSocket.emitted.length=0;
+ w.els['btnStart'].onclick();
+ T('btnStart emits start via socket.io', w.fakeSocket.emitted.some(e=>e[0]==='start'));
+ vm.runInContext('netSend({type:"input",seq:7,inp:{l:1,a:0}})', w.sandbox);
+ T('netSend routes input via socket.io', w.fakeSocket.emitted.some(e=>e[0]==='input'&&e[1].seq===7));
 } catch(e){ T('world1 threw: '+e.message, false); }
 
 // World 2: ?join=ZZ99 auto-join on load (the exact flow that died on the user's desktop)

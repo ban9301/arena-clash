@@ -349,6 +349,12 @@ const netEl=document.getElementById("net");
 const urlEl=document.getElementById("serverUrl");
 urlEl.value=(location.protocol.startsWith("http")?((location.protocol==="https:"?"wss://":"ws://")+location.host):"ws://localhost:8080");
 function netSend(o){ // host -> all guests ; guest -> host
+ if(transport==="sio"&&sio){ // Socket.IO server mode: route to real socket events (start/input/ping were silently dropped before this fix)
+   if(o.type==="start")sio.emit("start",{aiFill:!!o.aiFill});
+   else if(o.type==="input")sio.emit("input",{seq:o.seq,inp:o.inp});
+   else if(o.type==="ping"){ const t0=o.t; sio.emit("ping",t0,()=>{ const pe=document.getElementById("pingEl"); if(pe)pe.textContent="📶 "+(Date.now()-t0)+" ms"; }); }
+   return;
+ }
  if(transport==="peer"){
    if(mode==="host"){ for(const sl in peerConns){ try{peerConns[sl].send(o);}catch(e){} } }
    else if(guestConn&&guestConn.open){ try{guestConn.send(o);}catch(e){} }
