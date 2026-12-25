@@ -3,6 +3,6 @@ services:
     name: arena-clash
     runtime: node
     plan: free
-    buildCommand: ""
+    buildCommand: npm install
     startCommand: node server-socketio.js
     healthCheckPath: /status
