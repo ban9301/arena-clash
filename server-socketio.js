@@ -19,13 +19,13 @@ const CHARS = [
 ];
 const PLATS = [ {x:0,y:FLOOR,w:W,h:70}, {x:260,y:350,w:300,h:16}, {x:760,y:270,w:280,h:16}, {x:1240,y:350,w:300,h:16}, {x:560,y:150,w:220,h:16}, {x:1020,y:150,w:220,h:16} ];
 const SPAWN = [200, 650, 1150, 1600];
-const blankIn = () => ({ l:0, r:0, j:0, a:0, s:0, b:0, h:0, d:0 });
+const blankIn = () => ({ l:0, r:0, j:0, a:0, s:0, b:0, h:0, d:0, t:0, g:0 });
 
 function mkPlayer(seat, kind, char) {
   const ci = (char === undefined ? seat : char), c = CHARS[ci];
   return { i: seat, char: ci, kind, x: SPAWN[seat], y: FLOOR - 46, w: 34, h: 46, vx: 0, vy: 0,
     face: seat < 2 ? 1 : -1, hp: c.hp, maxhp: c.hp, mp: 0, alive: true, onGround: false, jumps: c.jumps,
-    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, prevIn: blankIn() };
+    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, prevIn: blankIn() };
 }
 function clampX(p) { p.x = Math.max(0, Math.min(W - p.w, p.x)); }
 function createGame(participants) {
@@ -112,6 +112,16 @@ function signature2(g, p, D, cost) { // 逆波動必殺 (down,back,special): the
   else { p.shield = 1; for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 165 && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(12 * D), { stun: 16 }); } // brute armour slam + shield
   return true;
 }
+function tech2(g, p) { // 招式2: ONE press, no motion, no combo — every character gets a different move
+  if (p.techCd > 0) return;
+  const cost = p.char === 2 ? 15 : 20;
+  if (p.mp < cost) return;
+  p.mp -= cost; p.techCd = 45; p.atkT = 8; faceNearest(g, p);
+  if (p.char === 0) { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 82 && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 10, { stun: 14 }); } // knight spin slash: hits BOTH sides
+  else if (p.char === 1) { for (const dy of [8, 30]) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + dy, vx: p.face * 11, owner: p.i, dmg: 6, life: 55 }); } // assassin twin darts
+  else if (p.char === 2) { p.x += p.face * 200; clampX(p); p.dodge = 8; } // mage blink: teleport forward with i-frames
+  else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 125 && Math.abs(q.y - p.y) < 60) hurt(g, p, q, 8, { stun: 22 }); p.shield = 1; } // brute roar: stun wave + shield
+}
 function stepGame(g, inputFor) {
   if (g.hitstop > 0) { g.hitstop--; return; }
   if (!g.over) {
@@ -124,7 +134,7 @@ function stepGame(g, inputFor) {
     const inp = inputFor(p), c = CHARS[p.char];
     if (p.alive && p.onGround && p.stun <= 0) faceNearest(g, p); // fighters always face their opponent; forward/back are opponent-relative
     p.hist.push({ d: inp.d ? 1 : 0, f: ((inp.r && p.face > 0) || (inp.l && p.face < 0)) ? 1 : 0, bk: ((inp.l && p.face > 0) || (inp.r && p.face < 0)) ? 1 : 0 }); if (p.hist.length > 48) p.hist.shift();
-    if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) p.stun--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--;
+    if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) p.stun--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--; if (p.techCd > 0) p.techCd--;
     p.block = (inp.b && p.onGround && p.stun <= 0) ? 6 : Math.max(0, p.block - 1);
     if (p.stun <= 0) {
       const sp = c.speed * (p.block > 0 ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1); // burst: +20% speed too
@@ -171,8 +181,16 @@ function stepGame(g, inputFor) {
         if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 8, owner: p.i, dmg: Math.round(c.dmg * 1.8), life: 60, heavy: 1 });
         else { const hd = Math.round(c.dmg * 1.8); for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); const inY = Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56; if (inX && inY) hurt(g, p, q, hd, { stun: 16, hitstop: 6 }); } }
       }
+      if (edge(p, inp, "t")) tech2(g, p); // one-press move 2 — always available, no combo needed
+      if (edge(p, inp, "g")) { // one-press signature: no motion input (full MP = super version)
+        if (p.mp >= 100) signature(g, p, 1.6, 100); else if (p.mp >= 30) signature(g, p, 1, 30);
+      }
       if (edge(p, inp, "s") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; let done = false;
-        if (motionDD(p) && p.mp >= 60) done = signature(g, p, 1.9, 60); // 超必殺: down,down,special
+        const fwdH = (inp.r && p.face > 0) || (inp.l && p.face < 0), bkH = (inp.l && p.face > 0) || (inp.r && p.face < 0);
+        if (inp.d && p.mp >= 60) done = signature(g, p, 1.9, 60); // ↓+K: super — just two keys
+        else if (fwdH && p.mp >= 30) { const sup = p.mp >= 100; done = signature(g, p, sup ? 1.6 : 1, sup ? 100 : 30); } // →+K: signature (super at full MP) — two keys
+        else if (bkH && p.mp >= 30) { const sup = p.mp >= 100; done = signature2(g, p, sup ? 1.6 : 1, sup ? 100 : 30); } // ←+K: reverse signature — two keys
+        else if (motionDD(p) && p.mp >= 60) done = signature(g, p, 1.9, 60); // legacy motion inputs still work for players who like them
         else if (motionSig(p, 1) && p.mp >= 30) { const sup = p.mp >= 100; done = signature(g, p, sup ? 1.6 : 1, sup ? 100 : 30); }
         else if (motionSig(p, -1) && p.mp >= 30) { const sup = p.mp >= 100; done = signature2(g, p, sup ? 1.6 : 1, sup ? 100 : 30); }
         if (!done) special(g, p);
@@ -215,7 +233,7 @@ function stepGame(g, inputFor) {
 
 function validInput(raw) { // anti-cheat: only the six known fields, each coerced to 0/1 — position/HP from clients are ignored entirely
   const o = blankIn(); if (!raw || typeof raw !== "object") return o;
-  for (const k of ["l", "r", "j", "a", "s", "b", "h", "d"]) o[k] = raw[k] ? 1 : 0; return o;
+  for (const k of ["l", "r", "j", "a", "s", "b", "h", "d", "t", "g"]) o[k] = raw[k] ? 1 : 0; return o;
 }
 
 // ================= rooms (same state machine as the raw-ws server) =================
