@@ -121,6 +121,7 @@
   <div id="roleInfo" class="sub" style="display:none"></div>
   <button class="mbtn" id="btnLoadout" style="display:none">🎛️ 技能自選</button>
   <button class="mbtn primary" id="btnStart" style="display:none">🚀 開始對戰（Host）</button>
+  <button class="mbtn" id="btnP2Char" style="display:none">🎮 P2 角色（本地雙人）</button>
   <div id="charSel" style="display:none">
    <div id="csRoster"></div>
    <div id="csCards"></div>
@@ -745,7 +746,7 @@ function netSend(o){ // host -> all guests ; guest -> host
 }
 function genCode(){ const s="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c=""; for(let i=0;i<4;i++)c+=s[Math.floor(Math.random()*s.length)]; return c; }
 let srvHostSeat=-1, srvPlayerId=null, isSpectator=false;
-function showStartBtn(){ const b=document.getElementById("btnStart"); const srvOK=(mode==="server"&&!isSpectator&&mySlot>=0&&mySlot===srvHostSeat&&(state==="lobby"||state==="over")); b.style.display=((mode==="host"&&(state==="lobby"||state==="over"))||srvOK)?"":"none"; }
+function showStartBtn(){ updP2Btn(); const b=document.getElementById("btnStart"); const srvOK=(mode==="server"&&!isSpectator&&mySlot>=0&&mySlot===srvHostSeat&&(state==="lobby"||state==="over")); b.style.display=((mode==="host"&&(state==="lobby"||state==="over"))||srvOK)?"":"none"; }
 function enterLobby(){ state="lobby"; players=[mkPlayer(0)]; players[0].kind="human"; showStartBtn(); broadcastLobby(); }
 function broadcastLobby(){ if(mode==="host")netSend({t:"lobby",count:humanCount()}); }
 function startOnlineMatch(){
@@ -777,14 +778,14 @@ function loadSIO(cb, urlHttp){
 }
 let connectWatch=false;
 let sio=null, sioActive=false;
-function stopServerConn(){ if(sio){ try{ sio.disconnect(); }catch(e){} sio=null; } sioActive=false; }
-function connect(code,asHost,watch){ connectWatch=!!watch; transport="sio"; ac(); stopServerConn();
+function stopServerConn(){ if(sio){ try{ sio.disconnect(); }catch(e){} sio=null; } if(sio2){ try{ sio2.disconnect(); }catch(e){} sio2=null; } p2Slot=-1; sioActive=false; }
+function connect(code,asHost,watch,keepLocal2){ connectWatch=!!watch; transport="sio"; ac(); stopServerConn(); if(!keepLocal2)local2=false;
  const urlHttp=urlEl.value.trim().replace(/^ws:/,"http:").replace(/^wss:/,"https:");
  netEl.textContent="連接中…（Socket.IO 權威 Server）";
  loadSIO(()=>{
    sio=io(urlHttp,{ reconnectionDelay:1000, reconnectionDelayMax:30000, reconnectionAttempts:Infinity, transports:["websocket","polling"] });
    sioActive=true;
-   ["joined","roster","started","state","error","peer-left"].forEach(ev=>{ sio.on(ev,(m)=>handleServerMsg(Object.assign({},m,{type:ev}),code)); });
+   ["joined","roster","started","state","error","peer-left","picks"].forEach(ev=>{ sio.on(ev,(m)=>handleServerMsg(Object.assign({},m,{type:ev}),code)); });
    sio.on("connect",()=>{
      if(sio.recovered){ netEl.textContent="♻️ 連線已恢復 — session 同未收到嘅封包自動補返（Socket.IO connection state recovery）"; return; }
      const saved=sessionStorage.getItem("ac-room")===code?sessionStorage.getItem("ac-pid"):null;
@@ -794,7 +795,7 @@ function connect(code,asHost,watch){ connectWatch=!!watch; transport="sio"; ac()
  }, urlHttp);
 }
 function handleServerMsg(m,code){
- if(m.type==="joined"){ mode="server"; isSpectator=!!m.spectator; mySlot=m.spectator?-1:m.seat; srvPlayerId=m.playerId; srvHostSeat=m.hostSeat; if(!m.spectator){ sessionStorage.setItem("ac-pid",m.playerId); sessionStorage.setItem("ac-room",code); }
+ if(m.type==="joined"){ if(local2&&!sio2)openP2(); mode="server"; isSpectator=!!m.spectator; mySlot=m.spectator?-1:m.seat; srvPlayerId=m.playerId; srvHostSeat=m.hostSeat; if(!m.spectator){ sessionStorage.setItem("ac-pid",m.playerId); sessionStorage.setItem("ac-room",code); }
    state=(m.phase==="fight")?"fight":"lobby"; players=[]; if(!m.spectator){ myChar=m.seat; myPicked=false; srvRoster=[]; } syncCharBtn();
    netEl.textContent=m.spectator?("👀 觀戰中：房 "+m.roomId+"（唔佔位、唔影響對局）"):("✅ 房 "+m.roomId+"｜你係 P"+(m.seat+1)+(m.seat===m.hostSeat?"（Host・你話事開局）":"")+"｜Server 權威同步中"); showStartBtn(); }
  else if(m.type==="roster"){ srvRoster=m.players||[]; const mine=m.players.find(p=>p.seat===mySlot); if(mine&&mine.ch>=0){ myChar=mine.ch; myPicked=true; } syncCharBtn(); renderCharSel(); srvHostSeat=m.players.length?Math.min.apply(null,m.players.map(p=>p.seat)):-1;
@@ -926,8 +927,33 @@ function applySnap(m){
  projs=m.projs.map(o=>({x:o.x,y:o.y,vx:0,owner:0,dmg:0,life:99}));
 }
 let guestSendT=0;
-function startOffline(){ stopServerConn(); mode="offline"; transport="ws"; ac(); resetGame(buildParticipants()); }
-document.getElementById("btnLocal2").onclick=()=>startOffline();
+// ---------- local 2P on the SERVER engine: one screen, two seats, one source of truth for moves ----------
+// The legacy offline sim below kept its own stale moveset (BOSS caught it 2026-12-25: local 2P had none of the
+// new attack methods). Local 2P now opens TWO server seats from this page — P1 on the normal connection,
+// P2 on a second connection fed by the arrow-key mapping — so local play uses the exact online engine.
+let local2=false, sio2=null, p2Slot=-1, p2Char=1, p2Pid=null, p2Seq=0, local2Code="", local2Timer=null;
+const P2_DEF_SKILLS=[{t2:"whirlwind",s3:"charge_slash",pj:"sword"},{t2:"shadow_clone",s3:"backstab",pj:"shuriken"},{t2:"frost_ring",s3:"meteor",pj:"shadow"},{t2:"roar",s3:"roar_charge",pj:"qi"}];
+function startLocal2(){
+  local2=true; p2Slot=-1; sio2=null; p2Pid="p2-"+Math.random().toString(36).slice(2,10); p2Char=(myChar===1)?0:1; local2Code=genCode();
+  netEl.textContent="本地雙人：連緊 server 引擎（同線上版同一套招）…";
+  connect(local2Code,true,false,true);
+  clearTimeout(local2Timer);
+  local2Timer=setTimeout(()=>{ if(local2&&mode!=="server"){ stopServerConn(); local2=false; startOffline(); netEl.textContent="⚠️ 連唔到 server，暫用舊離線版頂住（招式未同步）；開房模式先有齊新招"; } }, 8000);
+}
+function openP2(){
+  if(sio2)return;
+  const urlHttp=urlEl.value.trim().replace(/^ws:/,"http:").replace(/^wss:/,"https:");
+  loadSIO(()=>{
+    sio2=io(urlHttp,{ reconnectionDelay:1000, reconnectionDelayMax:30000, reconnectionAttempts:Infinity, transports:["websocket","polling"] });
+    sio2.on("connect",()=>{ sio2.emit("join",{ roomId:local2Code, playerId:p2Pid }); });
+    sio2.on("joined",(m)=>{ p2Slot=m.seat; sio2.emit("char",{ch:p2Char}); updP2Btn(); netEl.textContent="✅ 本地雙人就緒：P1（WASD+J/K/L/U/I/O）對 P2（方向鍵+小鍵盤），㩒 🚀 開始"; });
+    sio2.on("picks",()=>{ const d=P2_DEF_SKILLS[p2Char]||P2_DEF_SKILLS[0]; sio2.emit("skills",{ t2:d.t2, s3:d.s3, pj:d.pj }); }); // P2 rides defaults so the loadout phase never stalls on him
+  }, urlHttp);
+}
+function updP2Btn(){ const b=document.getElementById("btnP2Char"); if(!b)return; b.style.display=(local2&&(state==="lobby"||state==="over"))?"":"none"; b.textContent="🎮 P2 角色："+CHARS[p2Char].name+"（㩒嚟轉）"; }
+function startOffline(){ stopServerConn(); local2=false; mode="offline"; transport="ws"; ac(); resetGame(buildParticipants()); }
+document.getElementById("btnLocal2").onclick=()=>startLocal2();
+document.getElementById("btnP2Char").onclick=()=>{ p2Char=(p2Char+1)%4; if(p2Char===myChar)p2Char=(p2Char+1)%4; if(sio2&&p2Slot>=0)sio2.emit("char",{ch:p2Char}); updP2Btn(); };
 let myRoomCode=""; let myChar=0;
 
 // ---------- character select: big cards, live room roster, signature preview, move tables ----------
@@ -1076,6 +1102,7 @@ function loop(){
    if(!isSpectator&&state==="fight"&&nowMs-lastInputAt>=50){ lastInputAt=nowMs;
      const inp=readLocal(0); mySeq++; pendingInputs.push({seq:mySeq,inp}); if(pendingInputs.length>120)pendingInputs.shift();
      netSend({type:"input",seq:mySeq,inp});
+     if(local2&&sio2&&p2Slot>=0){ const inp2=readLocal(1); p2Seq++; sio2.emit("input",{seq:p2Seq,inp:inp2}); }
      const p=players.find(x=>x.i===mySlot); if(p&&p.alive){ for(let k=0;k<3;k++)stepOwn(p,inp); }
    }
    if(nowMs-lastPingAt>=2000){ lastPingAt=nowMs; netSend({type:"ping",t:Date.now()}); }
