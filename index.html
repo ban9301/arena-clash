@@ -1007,7 +1007,7 @@ function loRunesValid(){ if(!loSel||!loSel.k||loSel.m.length!==3)return false; c
 function sendLoadout(){ if(!sio||!loSel)return;
  if(loSel.t2&&loSel.s3&&loSel.pj)sio.emit("skills",{t2:loSel.t2,s3:loSel.s3,pj:loSel.pj});
  if(loRunesValid())sio.emit("runes",{k:loSel.k,m:loSel.m.slice()});
- const st=document.getElementById("loStatus"); if(st)st.textContent=(loMode==="match"?"⏳ 配裝階段：":"Preset（下場自動填入）：")+"技能 "+((loSel.t2&&loSel.s3&&loSel.pj)?"✔":"…")+" ｜ 符文 "+(loRunesValid()?"✔":"…（基石主系2粒＋副系1粒）"); }
+ const st=document.getElementById("loStatus"); if(st)st.textContent=(loMode==="match"?"⏳ 配裝階段：":"Preset（下場自動填入）：")+"技能 "+((loSel.t2&&loSel.s3&&loSel.pj)?"✔":"…"); }
 function renderLoadout(){ if(!loSel)return; const S=SKILL_INFO[myChar];
  const sk=document.getElementById("loSkills"); sk.innerHTML="";
  for(const slot of ["t2","s3","pj"]){ const lab=document.createElement("div"); lab.className="loLab"; lab.textContent=slot==="t2"?"招式2（✴㩒實）":slot==="s3"?"技能3（↓+✴㩒實）":"投射（✴點㩒）"; sk.appendChild(lab);
