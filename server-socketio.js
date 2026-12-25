@@ -567,25 +567,26 @@ function sendPicksState(room) {
     sendMember(m, { type: "picks", phase: room.phase, runeT: room.runeT || 0, picked, def: { k: DEF_RUNES[ch].k, m: DEF_RUNES[ch].m, t2: defSkills(ch).t2, s3: defSkills(ch).s3, pj: defSkills(ch).pj }, mine: { runes: m.picks || null, skills: m.skillPicks || null } }); }
   for (const s of room.spectators) s.emit("picks", { type: "picks", phase: room.phase, runeT: room.runeT || 0, picked });
 }
-function beginLoadout(room, aiFill) {
+function beginLoadout(room, aiCount) {
   for (const m of room.players.values()) { m.picks = m.presetRunes || null; m.skillPicks = m.presetSkills || null; m.runesDone = false; m.skillsDone = false; }
-  if (process.env.AC_TEST_SKIP_LOADOUT === "1") { room.pendingAiFill = !!aiFill; finishLoadout(room); return; } // test hook only: legacy suites skip the phase (presets still apply)
-  room.phase = "runes"; room.runeT = process.env.AC_TEST_RUNE_FAST === "1" ? 300 : 1800; room.pendingAiFill = !!aiFill;
+  if (process.env.AC_TEST_SKIP_LOADOUT === "1") { room.pendingAiCount = aiCount | 0; finishLoadout(room); return; } // test hook only: legacy suites skip the phase (presets still apply)
+  room.phase = "runes"; room.runeT = process.env.AC_TEST_RUNE_FAST === "1" ? 300 : 1800; room.pendingAiCount = aiCount | 0;
   broadcastRoster(room); sendPicksState(room);
   console.log(`[room ${room.id}] loadout phase (runes + skills), ${room.runeT / 60}s`);
 }
 function finishLoadout(room) {
   for (const m of room.players.values()) { if (!validRunes(m.picks)) m.picks = DEF_RUNES[memberChar(m)]; if (!validSkills(memberChar(m), m.skillPicks)) m.skillPicks = defSkills(memberChar(m)); }
-  startMatch(room, room.pendingAiFill);
+  startMatch(room, room.pendingAiCount || 0);
 }
-function startMatch(room, aiFill) {
+function startMatch(room, aiCount) {
   const seats = [...room.players.values()].sort((x, y) => x.seat - y.seat);
   const parts = seats.map(m => ({ seat: m.seat, kind: "human", char: memberChar(m), runes: m.picks || undefined, skills: m.skillPicks || undefined }));
-  if (aiFill) for (let sIdx = 0; sIdx < 4; sIdx++) if (!parts.find(x => x.seat === sIdx)) parts.push({ seat: sIdx, kind: "ai", char: sIdx });
+  const want = Math.max(0, Math.min(aiCount | 0, 4 - parts.length)); // NPC count chosen by the host, clamped to the seats actually free
+  let added = 0; for (let sIdx = 0; sIdx < 4 && added < want; sIdx++) if (!parts.find(x => x.seat === sIdx)) { parts.push({ seat: sIdx, kind: "ai", char: sIdx }); added++; }
   parts.sort((x, y) => x.seat - y.seat);
-  room.game = createGame(parts); room.phase = "fight"; room.aiFill = !!aiFill; room.tickCount = 0;
+  room.game = createGame(parts); room.phase = "fight"; room.aiFill = added > 0; room.tickCount = 0;
   broadcast(room, { type: "started", players: parts });
-  console.log(`[room ${room.id}] match started: ${seats.length} humans${aiFill ? " + AI fill" : ""}`);
+  console.log(`[room ${room.id}] match started: ${seats.length} humans${added ? " + " + added + " AI" : ""}`);
   return true;
 }
 function endCheck(room) {
@@ -697,6 +698,7 @@ setInterval(() => {
 // ================= HTTP + Socket.IO transport =================
 const httpServer = http.createServer((req, res) => {
   if (req.url === "/status") { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true, rooms: rooms.size, engine: "socket.io" })); return; }
+  if (req.url.startsWith("/room-exists")) { const code = String(new URL(req.url, "http://x").searchParams.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ exists: !!rooms.get(code) })); return; } // join-by-code pre-check: a typo must get a clear "no such room", never a silent phantom room
   if (req.url.startsWith("/assets/")) { const fn = path.basename(req.url.split("?")[0]); const ct = fn.endsWith(".webp") ? "image/webp" : fn.endsWith(".png") ? "image/png" : null;
     if (!ct) { res.writeHead(404); res.end("nope"); return; }
     fs.readFile(path.join(__dirname, "assets", fn), (err, data) => { if (err) { res.writeHead(404); res.end("nope"); return; } res.writeHead(200, { "Content-Type": ct, "Cache-Control": "public, max-age=86400" }); res.end(data); }); return; }
@@ -742,9 +744,9 @@ io.on("connection", (socket) => {
     if (room.phase === "fight") return;
     if (member.seat !== hostSeat(room)) { socket.emit("error", { type: "error", reason: "not_host" }); return; }
     const humans = connectedHumans(room);
-    const aiFill = !!(msg && msg.aiFill);
-    if (humans < 2 && !aiFill) { socket.emit("error", { type: "error", reason: "need_2_humans" }); return; }
-    beginLoadout(room, aiFill);
+    let aiCount = (msg && Number.isFinite(msg.aiCount)) ? Math.max(0, Math.min(3, Math.floor(msg.aiCount))) : (msg && msg.aiFill ? 3 : 0); // host picks 0-3 NPCs; legacy aiFill=true means fill all free seats
+    if (humans < 2) { socket.emit("error", { type: "error", reason: "need_2_humans" }); return; } // BOSS rule: at least 2 real humans, NPCs never unlock a solo start
+    beginLoadout(room, aiCount);
   });
   socket.on("runes", (msg) => {
     if (!rateOk()) return;

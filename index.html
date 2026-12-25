@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Arena Clash — 四人對戰（血量制・唔擊退）</title>
 <style>
- body{margin:0;background:#0b0b10;color:#eee;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;touch-action:manipulation}
+ body{margin:0;overflow-x:hidden;background:#0b0b10;color:#eee;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;touch-action:manipulation}
  h1{font-size:18px;margin:10px 0 4px;text-align:center}
  #stage{position:relative;width:min(98vw,960px,177.78dvh);touch-action:none}
  canvas{background:#14141d;border:2px solid #333;box-shadow:0 0 40px rgba(0,0,0,.9);width:100%;height:auto;display:block}
@@ -85,25 +85,52 @@
  #rotHint .rotIco{width:30px;height:30px;animation:rotAnim 1.7s ease-in-out infinite}
  @keyframes rotAnim{0%,30%{transform:rotate(0deg)}65%,100%{transform:rotate(90deg)}}
  @media (orientation:portrait){ body[data-device="phone"] h1{font-size:15px} }
-#charSel{margin-top:10px;width:min(96vw,880px)}
-#csRoster{display:flex;gap:6px;justify-content:center;margin-bottom:8px;flex-wrap:wrap}
-.csSlot{border:2px solid #555;border-radius:8px;padding:3px 8px;font-size:12px;color:#ccc;background:rgba(0,0,0,.35);min-width:86px;text-align:center}
-#csCards{display:flex;gap:10px;justify-content:center}
-.csCard{flex:1 1 0;max-width:205px;border:3px solid #666;border-radius:14px;background:linear-gradient(180deg,rgba(30,30,48,.92),rgba(14,14,24,.94));padding:8px 6px 9px;cursor:pointer;text-align:center;transition:transform .08s,border-color .08s,box-shadow .08s;-webkit-tap-highlight-color:transparent}
+#charSel{margin-top:6px;width:min(96dvw,880px)}
+#csBar{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:6px;min-height:24px}
+#csRoster{display:flex;gap:5px;justify-content:flex-end;flex-wrap:nowrap;overflow:hidden}
+.csSlot{border:2px solid #555;border-radius:7px;padding:2px 6px;font-size:11px;color:#ccc;background:rgba(0,0,0,.35);white-space:nowrap;text-align:center}
+#csCards{display:flex;gap:8px;justify-content:center}
+.csCard{flex:1 1 0;max-width:205px;border:3px solid #666;border-radius:14px;background:linear-gradient(180deg,rgba(30,30,48,.92),rgba(14,14,24,.94));padding:7px 6px 8px;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center}
 .csCard:active{transform:scale(1.05)}
 .csCard.sel{border-color:#ffd23f;box-shadow:0 0 16px rgba(255,210,63,.55);transform:scale(1.04)}
 .csCard.def{border-style:dashed}
-.csCard canvas{width:92px;height:92px;image-rendering:pixelated}
+.csArt{width:100%;display:flex;align-items:center;justify-content:center;border-radius:10px;padding:2px 0}
+.csCard canvas{width:104px;height:104px;image-rendering:pixelated;filter:brightness(1.25) contrast(1.05)}
 .csName{font-size:19px;font-weight:bold;color:#fff}
 .csTag{font-size:12.5px;font-weight:bold;margin:1px 0 3px}
-.csLine{font-size:12px;color:#cfd4e6;line-height:1.45}
-.csSw{font-size:11.5px;color:#9fb4d8;line-height:1.4;margin-top:2px}
-.csBtns{margin-top:6px;display:flex;gap:6px;justify-content:center}
-.csBtns button{font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid #8a8fb0;background:#262640;color:#ffe9a8;cursor:pointer;min-height:34px}
-#csOverlay{position:fixed;inset:0;background:rgba(5,5,12,.78);z-index:60;flex-direction:column;align-items:center;justify-content:center;gap:10px}
-#csOvCanvas{background:radial-gradient(ellipse at 50% 60%,#23233c,#0b0b16);border:2px solid #55557a;border-radius:12px;max-width:92vw}
-#csOvTxt{color:#e8eaf6;font-size:14px;line-height:1.65;max-width:min(92vw,560px);text-align:left;background:rgba(10,10,20,.65);padding:10px 14px;border-radius:10px;max-height:52vh;overflow:auto}
-@media (max-height:500px){ .csCard canvas{width:60px;height:60px} .csName{font-size:16px} .csLine{font-size:11px} .csSw{display:none} }
+.csLine{font-size:12px;color:#cfd4e6;line-height:1.4}
+.csSw{font-size:11.5px;color:#9fb4d8;line-height:1.35;margin-top:2px}
+.csBtns{margin-top:auto;padding-top:6px;display:flex;gap:6px;justify-content:center;width:100%}
+.csBtns button{flex:1 1 0;font-size:14px;padding:5px 4px;border-radius:8px;border:1px solid #8a8fb0;background:#262640;color:#ffe9a8;cursor:pointer;min-height:44px}
+/* L1: moves/signature modal - solid panel, dim backdrop, own scroll, sticky close */
+#csOverlay{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:60;align-items:center;justify-content:center}
+#csPanel{width:min(560px,94dvw);max-height:92dvh;background:#14141f;border:2px solid #55557a;border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+#csPanelHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 6px 5px 14px;border-bottom:1px solid #33334d;font-weight:bold;color:#ffe9a8;font-size:16px}
+#btnCsClose{width:44px;height:44px;flex:0 0 auto;font-size:17px;border-radius:10px;border:1px solid #8a8fb0;background:#262640;color:#fff;cursor:pointer}
+#csPanelBody{overflow-y:auto;min-height:0;padding:10px 14px}
+#csOvCanvas{display:block;margin:0 auto 8px;max-width:100%;height:auto;background:radial-gradient(ellipse at 50% 60%,#23233c,#0b0b16);border:2px solid #55557a;border-radius:12px}
+#csOvTxt{color:#e8eaf6;font-size:14px;line-height:1.55;text-align:left}
+#csPanelFoot{padding:8px;border-top:1px solid #33334d;text-align:center}
+#btnCsClose2{min-width:150px;min-height:44px}
+.mvSec{font-weight:bold;color:#9fd0ff;margin:9px 0 2px}
+.mvRow{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.mvChip{flex:0 0 auto;background:#26264a;border:1px solid #6a6fa8;border-radius:7px;padding:2px 7px;font-size:13px;color:#ffe9a8;white-space:nowrap}
+.mvTxt{flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+/* L2: lobby top bar + one-screen in-room state */
+#lobbyBar{display:flex;gap:6px;width:min(96dvw,880px)}
+#lobbyBar .mbtn{flex:1 1 0;width:auto;min-height:46px;font-size:14.5px;padding:5px 2px;white-space:nowrap}
+#menuOverlay.inLobby{position:fixed;inset:0;height:100dvh;justify-content:flex-start;gap:5px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden;background:rgba(8,8,14,.9)}
+#menuOverlay.inLobby h1{display:none}
+#menuOverlay.inLobby>.sub{display:none}
+#menuOverlay.inLobby #net{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:97dvw;min-height:18px}
+#menuOverlay.inLobby #charSel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;width:min(97dvw,900px);margin-top:2px}
+#menuOverlay.inLobby #csCards{flex:1 1 auto;min-height:0}
+#menuOverlay.inLobby .csCard{height:100%}
+#menuOverlay.inLobby #npcRow{margin-top:0}
+#menuOverlay.inLobby #npcRow .mbtn{min-height:44px}
+#menuOverlay.inLobby #lineupLine{display:inline-block;margin:0 0 0 8px}
+@media (max-height:430px){ .csSw{display:none} .csCard canvas{width:92px;height:92px} }
+@media (max-height:375px){ .csCard canvas{width:88px;height:88px} .csName{font-size:17px} .csLine{display:none} #lobbyBar .mbtn{min-height:44px} }
 </style>
 </head>
 <body>
@@ -115,22 +142,31 @@
  <div id="menuOverlay">
   <h1>⚔️ Arena Clash</h1>
   <div class="sub">四人對戰 ・ 血量制 ・ 冇擊退</div>
-  <div id="net">撳「開房」出連結，send 俾朋友入房</div>
+  <div id="net">撳「開房」出連結 send 俾朋友入房；朋友有房號就喺下面輸入入房</div>
   <button class="mbtn primary" id="btnHost">🎮 開房（出連結）</button>
-  <button class="mbtn" id="btnInvite">🔗 複製入房連結</button>
-  <button class="mbtn" id="btnWatchInvite">👀 複製觀戰連結</button>
+  <div id="lobbyBar">
+   <button class="mbtn" id="btnInvite">🔗 複製入房連結</button>
+   <button class="mbtn" id="btnWatchInvite">👀 複製觀戰連結</button>
+   <button class="mbtn" id="btnLoadout" style="display:none">🎛️ 技能自選</button>
+   <button class="mbtn primary" id="btnStart" style="display:none">🚀 開始對戰（Host）</button>
+  </div>
+  <div id="codeJoinRow" style="margin-top:8px"><input id="roomCodeIn" maxlength="8" placeholder="朋友俾你嘅房號" style="width:160px;padding:9px;border-radius:8px;border:1px solid #555;background:#1c2130;color:#fff;font-size:16px;text-transform:uppercase"> <button class="mbtn" id="btnCodeJoin">🚪 用房號入房</button></div>
   <button class="mbtn" id="btnChar" style="display:none">🔄 換角色：騎士</button>
   <div id="roleInfo" class="sub" style="display:none"></div>
-  <button class="mbtn" id="btnLoadout" style="display:none">🎛️ 技能自選</button>
-  <button class="mbtn primary" id="btnStart" style="display:none">🚀 開始對戰（Host）</button>
+  <div id="npcRow" style="display:none;margin-top:8px;font-size:15px;color:#ddd">🤖 NPC 補位 <button class="mbtn" id="npcMinus" style="width:40px;padding:3px 0">－</button> <b id="npcCount" style="font-size:17px">0</b> <button class="mbtn" id="npcPlus" style="width:40px;padding:3px 0">＋</button><div id="lineupLine" style="font-size:13px;color:#aaa;margin-top:4px"></div></div>
   <div id="charSel" style="display:none">
-   <div id="csRoster"></div>
+   <div id="csBar"><div id="roomCodeLine" style="display:none;font-size:15px;color:#ffe9a8"></div><div id="csRoster"></div></div>
    <div id="csCards"></div>
   </div>
   <div id="csOverlay" style="display:none">
-   <canvas id="csOvCanvas" width="320" height="170"></canvas>
-   <div id="csOvTxt"></div>
-   <button class="mbtn" id="btnCsClose">✖ 關閉</button>
+   <div id="csPanel">
+    <div id="csPanelHead"><span id="csPanelTitle">招式表</span><button id="btnCsClose" aria-label="關閉">✕</button></div>
+    <div id="csPanelBody">
+     <canvas id="csOvCanvas" width="320" height="170"></canvas>
+     <div id="csOvTxt"></div>
+    </div>
+    <div id="csPanelFoot"><button class="mbtn" id="btnCsClose2">關閉</button></div>
+   </div>
   </div>
   <div class="sub">朋友開連結就自動入房 ・ ESC = 設定／玩法</div>
  </div>
@@ -160,7 +196,6 @@
    <button data-cm="ipad" class="cmBtn">📟 iPad</button>
    <button data-cm="gamepad" class="cmBtn">🎮 手掣</button>
   </div>
-  <label style="font-size:14px;color:#ccc"><input type="checkbox" id="aiFill"> 🤖 AI補位（預設關 — 唔開就全真人）</label>
   <button class="mbtn" id="btnFull" style="width:min(60%,220px)">⛶ 全螢幕</button>
   <button class="mbtn" id="btnMusic" style="width:min(60%,220px)">🎵 音樂：開</button>
   <button class="mbtn" id="btnVib" style="width:min(60%,220px)">📳 震動：開</button>
@@ -220,14 +255,18 @@ let camViewX=0, camViewW=960, camViewY=0, camViewS=1; // current camera view (se
 function punchZoom(z,wx,wy,t){ zoomZ=Math.max(zoomZ===1?0:zoomZ,z); zoomFx=wx; zoomFy=wy; zoomT=Math.max(zoomT,t); }
 let mode="offline"; // offline | host | guest
 let mySlot=0, remoteInputs={}; // host: slot->input ; guest: my input sent
-function aiFillOn(){ const el=document.getElementById("aiFill"); return !!(el&&el.checked); }
+let aiNpcCount=0; // host-picked NPC fill count (BOSS: default 0 = all humans)
+function aiFillOn(){ return aiNpcCount>0; }
+function npcHumans(){ return mode==="server" ? Math.max(1, srvRoster.length) : humanCount(); }
+function npcMax(){ return Math.max(0, 4 - npcHumans()); }
+function renderNpcRow(){ aiNpcCount=Math.max(0, Math.min(aiNpcCount, npcMax())); const c=document.getElementById("npcCount"); if(c)c.textContent=aiNpcCount; const l=document.getElementById("lineupLine"); if(l){ const h=npcHumans(); l.textContent="今局陣容：真人 "+h+(aiNpcCount>0?(" ＋ NPC "+aiNpcCount+"（共 "+(h+aiNpcCount)+" 人）"):"（全真人）"); } }
 function resetGame(partsList){ players=partsList.map(pt=>{ const p=mkPlayer(pt.slot); p.kind=pt.kind; p.ai=(pt.kind==="ai"); p.human=!p.ai; return p; });
  projs=[]; parts=[]; timer=99*60; winner=-1; state="fight"; }
 function buildParticipants(){
  const list=[{slot:0,kind:"human"}];
  if(mode==="offline"){ list.push({slot:1,kind:"human"}); }
  else { for(const sl of Array.from(remoteJoined).sort())list.push({slot:sl,kind:"remote"}); }
- if(aiFillOn()){ for(let sl=0;sl<4;sl++)if(!list.find(x=>x.slot===sl))list.push({slot:sl,kind:"ai"}); }
+ if(aiNpcCount>0){ let added=0; for(let sl=0;sl<4&&added<aiNpcCount;sl++)if(!list.find(x=>x.slot===sl)){ list.push({slot:sl,kind:"ai"}); added++; } }
  return list;
 }
 function humanCount(){ if(mode==="offline")return 2; return 1+remoteJoined.size; }
@@ -735,7 +774,7 @@ const urlEl=document.getElementById("serverUrl");
 urlEl.value=(/onrender\.com$|localhost|127\.0\.0\.1/.test(location.hostname)&&location.protocol.startsWith("http"))?((location.protocol==="https:"?"wss://":"ws://")+location.host):"wss://arena-clash-eqqg.onrender.com"; // served anywhere else (e.g. the Muse app Space) -> connect to the Render game server
 function netSend(o){ // host -> all guests ; guest -> host
  if(transport==="sio"&&sio){ // Socket.IO server mode: route to real socket events (start/input/ping were silently dropped before this fix)
-   if(o.type==="start")sio.emit("start",{aiFill:!!o.aiFill});
+   if(o.type==="start")sio.emit("start",{aiCount:(typeof aiNpcCount==="number"?aiNpcCount:0)});
    else if(o.type==="input")sio.emit("input",{seq:o.seq,inp:o.inp});
    else if(o.type==="ping"){ const t0=o.t; sio.emit("ping",t0,()=>{ const pe=document.getElementById("pingEl"); if(pe)pe.textContent="📶 "+(Date.now()-t0)+" ms"; }); }
    return;
@@ -747,13 +786,13 @@ function netSend(o){ // host -> all guests ; guest -> host
 }
 function genCode(){ const s="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c=""; for(let i=0;i<4;i++)c+=s[Math.floor(Math.random()*s.length)]; return c; }
 let srvHostSeat=-1, srvPlayerId=null, isSpectator=false;
-function showStartBtn(){ const b=document.getElementById("btnStart"); const srvOK=(mode==="server"&&!isSpectator&&mySlot>=0&&mySlot===srvHostSeat&&(state==="lobby"||state==="over")); b.style.display=((mode==="host"&&(state==="lobby"||state==="over"))||srvOK)?"":"none"; }
+function showStartBtn(){ const b=document.getElementById("btnStart"); const srvOK=(mode==="server"&&!isSpectator&&mySlot>=0&&mySlot===srvHostSeat&&(state==="lobby"||state==="over")); const show=((mode==="host"&&(state==="lobby"||state==="over"))||srvOK); b.style.display=show?"":"none"; const nr=document.getElementById("npcRow"); if(nr){ nr.style.display=(srvOK||(mode==="host"&&show))?"":"none"; if(nr.style.display==="")renderNpcRow(); } }
 function enterLobby(){ state="lobby"; players=[mkPlayer(0)]; players[0].kind="human"; showStartBtn(); broadcastLobby(); }
 function broadcastLobby(){ if(mode==="host")netSend({t:"lobby",count:humanCount()}); }
 function startOnlineMatch(){
- if(humanCount()<2&&!aiFillOn()){ netEl.textContent="⚠️ 得 "+humanCount()+" 個真人 — 等多個朋友入房先開得（或者開AI補位）"; return; }
+ if(humanCount()<2){ netEl.textContent="⚠️ 得 "+humanCount()+" 個真人 — 等多個朋友入房先開得"; return; }
  resetGame(buildParticipants()); netSend({t:"start"}); showStartBtn();
- netEl.textContent="🚀 開打！真人 "+humanCount()+" 人"+(aiFillOn()?" + AI補位":"（全真人，冇AI）");
+ netEl.textContent="🚀 開打！真人 "+humanCount()+" 人"+(aiNpcCount>0?(" + NPC "+aiNpcCount):"（全真人，冇AI）");
 }
 function handleNetMsg(m,slotHint){
  if(m.t==="joined"){ mySlot=m.slot; state="lobby"; players=[];
@@ -797,9 +836,9 @@ function connect(code,asHost,watch){ connectWatch=!!watch; transport="sio"; ac()
 }
 function handleServerMsg(m,code){
  if(m.type==="joined"){ mode="server"; isSpectator=!!m.spectator; mySlot=m.spectator?-1:m.seat; srvPlayerId=m.playerId; srvHostSeat=m.hostSeat; if(!m.spectator){ sessionStorage.setItem("ac-pid",m.playerId); sessionStorage.setItem("ac-room",code); }
-   state=(m.phase==="fight")?"fight":"lobby"; players=[]; if(!m.spectator){ myChar=m.seat; myPicked=false; srvRoster=[]; } syncCharBtn();
+   state=(m.phase==="fight")?"fight":"lobby"; players=[]; if(!m.spectator){ myChar=m.seat; myPicked=false; srvRoster=[]; const rcl=document.getElementById("roomCodeLine"); if(rcl){ rcl.style.display=""; rcl.innerHTML="🏠 房號：<b>"+m.roomId+"</b> — 話俾朋友聽，佢喺首頁入呢個房號就入到（或者 send 入房連結）"; } } syncCharBtn();
    netEl.textContent=m.spectator?("👀 觀戰中：房 "+m.roomId+"（唔佔位、唔影響對局）"):("✅ 房 "+m.roomId+"｜你係 P"+(m.seat+1)+(m.seat===m.hostSeat?"（Host・你話事開局）":"")+"｜Server 權威同步中"); showStartBtn(); }
- else if(m.type==="roster"){ srvRoster=m.players||[]; const mine=m.players.find(p=>p.seat===mySlot); if(mine&&mine.ch>=0){ myChar=mine.ch; myPicked=true; } syncCharBtn(); renderCharSel(); srvHostSeat=m.players.length?Math.min.apply(null,m.players.map(p=>p.seat)):-1;
+ else if(m.type==="roster"){ srvRoster=m.players||[]; renderNpcRow(); const mine=m.players.find(p=>p.seat===mySlot); if(mine&&mine.ch>=0){ myChar=mine.ch; myPicked=true; } syncCharBtn(); renderCharSel(); srvHostSeat=m.players.length?Math.min.apply(null,m.players.map(p=>p.seat)):-1;
    if(mode==="server"&&state!=="fight")netEl.textContent="🏠 房內真人 "+m.players.length+"/4（P"+m.players.map(p=>p.seat+1).join("、P")+"）"+(mySlot===srvHostSeat?" — 撳「開始對戰」開打（至少2真人）":" — 等 Host 開局");
    showStartBtn(); }
  else if(m.type==="picks"){ if(m.phase==="runes"&&!isSpectator&&mySlot>=0){ loPicked=m.picked||[]; const panelOpen=document.getElementById("loPanel").style.display==="flex";
@@ -813,7 +852,7 @@ function handleServerMsg(m,code){
    fxRings.push({x:rp.x+rp.w/2,y:rp.y+20,r:6,life:16,col:sc});
    const nb=spent>=100?16:10; for(let bi=0;bi<nb;bi++){ const ba=Math.random()*6.283, bs=1.2+Math.random()*2.6; if(parts.length<345)parts.push({x:rp.x+rp.w/2,y:rp.y+20,vx:Math.cos(ba)*bs,vy:Math.sin(ba)*bs-0.5,life:15+Math.random()*9,col:bi<3?"#ffffff":sc}); } } const cn=rp?CHARS[rp.char].name:""; callout={ t:55, txt: spent>=100?("💥 "+cn+" 超必殺！！"):spent>=67?("🔥 "+cn+" 強化必殺！"):("✨ "+cn+" 必殺技！"), col: spent>=67?"#ff5340":"#ffd23f" }; if(spent>=67){ shake=Math.max(shake,7); try{SFX.ult();}catch(e){} } if(spent>=34&&rp){ punchZoom(spent>=100?1.35:spent>=67?1.25:1.15, rp.x+rp.w/2, rp.y+rp.h/2, spent>=67?30:20); rp.castT=14; fxRings.push({x:rp.x+rp.w/2,y:rp.y+rp.h/2,r:12,life:16,col:CHARS[rp.char].col}); } } lastMpMap[sp.seat]=sp.mp; } pushSnap(m); reconcile(m); if(m.roomPhase==="fight")state="fight"; else if(m.roomPhase==="over"){ state="over"; winner=m.winner; showStartBtn(); } }
  else if(m.type==="left"){ netEl.textContent="👋 P"+(m.seat+1)+" 離開咗（席位保留20秒等佢重連）"; }
- else if(m.type==="error"){ netEl.textContent="❌ "+(m.reason==="room_full"?"房已滿（4人）":m.reason==="need_2_humans"?"唔夠2個真人開唔到局（或者開AI補位）":m.reason==="not_host"?"得 Host 可以開局":m.reason); }
+ else if(m.type==="error"){ netEl.textContent="❌ "+(m.reason==="room_full"?"房已滿（4人）":m.reason==="need_2_humans"?"唔夠2個真人開唔到局":m.reason==="not_host"?"得 Host 可以開局":m.reason); }
 }
 
 // ---------- snapshot interpolation buffer (render 100 ms behind, keep last 10) + client prediction ----------
@@ -946,7 +985,7 @@ let myPicked=false, srvRoster=[], csBuilt=false, csOvAnim=0;
 function pickChar(ci){ myChar=ci; myPicked=true; if(sio)sio.emit("char",{ch:ci}); try{ beep(660,0.06,"square",0.05,140); }catch(e){} renderCharSel(); }
 function buildCharSel(){ if(csBuilt)return; try{ const wrap=document.getElementById("csCards"); wrap.innerHTML="";
  CHARS.forEach((c,ci)=>{ const R=ROLES[ci]; const d=document.createElement("div"); d.className="csCard"; d.id="csCard"+ci;
-  d.innerHTML='<canvas width="62" height="62"></canvas><div class="csName">'+c.name+'</div><div class="csTag" style="color:'+c.col+'">'+R.tag+'</div><div class="csLine">'+R.play+'</div><div class="csSw">'+R.strong+'<br>'+R.weak+'</div><div class="csBtns"><button data-pv="'+ci+'">⭐ 招牌</button><button data-mv="'+ci+'">📋 招式表</button></div>';
+  d.innerHTML='<div class="csArt" style="background:radial-gradient(circle at 50% 62%, '+c.col+'59 0%, '+c.col+'26 46%, transparent 72%)"><canvas width="62" height="62"></canvas></div><div class="csName">'+c.name+'</div><div class="csTag" style="color:'+c.col+'">'+R.tag+'</div><div class="csLine">'+R.play+'</div><div class="csSw">'+R.strong+'<br>'+R.weak+'</div><div class="csBtns"><button data-pv="'+ci+'">⭐ 招牌</button><button data-mv="'+ci+'">📋 招式表</button></div>';
   d.onclick=()=>pickChar(ci);
   wrap.appendChild(d);
   const cv=d.querySelector("canvas"); const spr=SPR[ci]; if(spr&&spr.img){ const g=cv.getContext("2d"); g.imageSmoothingEnabled=false; g.drawImage(spr.img,0,0,cv.width,cv.height); }
@@ -963,9 +1002,10 @@ function renderCharSel(){ if(!csBuilt)return; CHARS.forEach((c,ci)=>{ const d=do
   else h+='<div class="csSlot" style="border-color:'+col+'"><b style="color:'+col+'">P'+(seat+1)+'</b> '+CHARS[m.ch].name+(seat===mySlot?'（你）':'')+'</div>'; }
  rs.innerHTML=h; }
 document.getElementById("btnCsClose").onclick=()=>closeCsOv();
+const bcc2=document.getElementById("btnCsClose2"); if(bcc2)bcc2.onclick=()=>closeCsOv();
 function csOvShow(){ document.getElementById("csOverlay").style.display="flex"; }
 function closeCsOv(){ document.getElementById("csOverlay").style.display="none"; csOvAnim++; }
-function openSigPreview(ci){ const S=SIGSHOW[ci]; csOvShow(); document.getElementById("csOvTxt").innerHTML="<b>"+CHARS[ci].name+" "+S.n+"</b><br>"+S.d;
+function openSigPreview(ci){ const S=SIGSHOW[ci]; csOvShow(); document.getElementById("csPanelTitle").textContent=CHARS[ci].name+" ⭐ 招牌必殺"; document.getElementById("csOvTxt").innerHTML="<b>"+CHARS[ci].name+" "+S.n+"</b><br>"+S.d;
  const cv=document.getElementById("csOvCanvas"); cv.style.display=""; const g=cv.getContext("2d"); const my=++csOvAnim; const t0=performance.now(); const spr=SPR[ci];
  (function anim(){ if(csOvAnim!==my)return; const t=((performance.now()-t0)%1500)/1500; g.clearRect(0,0,320,170); g.fillStyle="rgba(255,255,255,.06)"; g.fillRect(0,142,320,2);
   if(spr&&spr.img){ g.save(); g.globalAlpha=.9; g.drawImage(spr.img,26,74,56,56); g.restore(); }
@@ -976,12 +1016,21 @@ function openSigPreview(ci){ const S=SIGSHOW[ci]; csOvShow(); document.getElemen
   else { for(let k=0;k<2;k++){ const r=6+((t*120+k*46)%110); g.strokeStyle=k?S.col:"#ffffff"; g.lineWidth=3; g.globalAlpha=Math.max(0,1-r/130); g.beginPath(); g.arc(180,128,r,0,7); g.stroke(); } g.globalAlpha=1; }
   g.restore(); requestAnimationFrame(anim); })(); }
 function openMoves(ci){ csOvShow(); const cv=document.getElementById("csOvCanvas"); cv.style.display="none"; csOvAnim++;
+ document.getElementById("csPanelTitle").textContent=CHARS[ci].name+" "+ROLES[ci].tag+" 招式表";
  const si=SKILL_INFO[ci]; const rows=[["招式2（✴㩒實）",si.t2],["技能3（↓+✴㩒實）",si.s3],["投射（✴點㩒）",si.pj]].map(pair=>"<b>"+pair[0]+"</b>："+pair[1].map(x=>x[2]).join("／")).join("<br>");
- document.getElementById("csOvTxt").innerHTML="<b>"+CHARS[ci].name+" "+ROLES[ci].tag+" 招式表</b><br>固定招："+FIXEDMOVES[ci]+"<br>"+rows+"<br>共通：⚔ 普攻（㩒實⚔ 蓄力重擊）｜雙擊方向 疾跑｜🌀 閃避（㩒實 格擋）｜⚔+🌀 抓投｜滿氣 →+✴／↓+✴ 必殺"; }
+ document.getElementById("csOvTxt").innerHTML=mvHtml(ci, si); }
+function mvHtml(ci, si){ const row=(chip,txt)=>'<div class="mvRow">'+(chip?'<span class="mvChip">'+chip+'</span>':'')+'<span class="mvTxt">'+txt+'</span></div>';
+ let h='<div class="mvSec">固定招</div>';
+ for(const part of FIXEDMOVES[ci].split("｜")){ const x=part.trim(); if(!x)continue; const sp=x.indexOf(" "); h+= sp>0? row(x.slice(0,sp), x.slice(sp+1)) : row("", x); }
+ h+='<div class="mvSec">自選技能（大廳可換）</div>';
+ for(const [chip,label,arr] of [["✴㩒實","招式2",si.t2],["↓+✴㩒實","技能3",si.s3],["✴點㩒","投射",si.pj]]) h+=row(chip, "<b>"+label+"</b>："+arr.map(x=>x[2]).join("／"));
+ h+='<div class="mvSec">共通</div>';
+ for(const [chip,txt] of [["⚔","普攻（㩒實⚔ 蓄力重擊）"],["雙擊方向","疾跑"],["🌀","閃避（㩒實 格擋）"],["⚔+🌀","抓投"],["→+✴／↓+✴","滿氣必殺"]]) h+=row(chip, txt);
+ return h; }
 function syncCharBtn(){ const b=document.getElementById("btnChar"); const show=(mode==="server"&&!isSpectator&&mySlot>=0&&state==="lobby"); b.style.display=show?"":"none"; if(show)b.textContent="🔄 換角色："+CHARS[myChar].name+"（撳嚟轉）";
  const ri=document.getElementById("roleInfo"); if(ri){ ri.style.display=show?"":"none"; if(show){ const R=ROLES[myChar]; ri.textContent=R.tag+"｜"+R.play+"｜"+R.strong+"｜"+R.weak; } }
  const bl=document.getElementById("btnLoadout"); if(bl)bl.style.display=show?"":"none";
- const cs=document.getElementById("charSel"); if(cs){ if(show){ buildCharSel(); cs.style.display=""; b.style.display="none"; const ri2=document.getElementById("roleInfo"); if(ri2)ri2.style.display="none"; renderCharSel(); } else cs.style.display="none"; } }
+ const cs=document.getElementById("charSel"); const mo=document.getElementById("menuOverlay"); if(mo&&mo.classList)mo.classList.toggle("inLobby", !!show); if(cs){ if(show){ buildCharSel(); cs.style.display=""; b.style.display="none"; const ri2=document.getElementById("roleInfo"); if(ri2)ri2.style.display="none"; renderCharSel(); } else cs.style.display="none"; } }
 document.getElementById("btnChar").onclick=()=>{ myChar=(myChar+1)%4; if(sio)sio.emit("char",{ch:myChar}); syncCharBtn(); };
 // ---------- loadout: skill picks + rune page (one screen, shared 30 s phase; server validates) ----------
 const ROLES=[
@@ -1032,6 +1081,9 @@ document.getElementById("btnLoadout").onclick=()=>openLoadout("preset",null,null
 document.getElementById("btnLoClose").onclick=()=>{ if(loMode==="match"&&!loDone){ sendLoadout(); loDone=true; } closeLoadout(); };
 document.getElementById("btnLoDefault").onclick=()=>{ loSel={ ...loDefSkills(myChar), k:DEFR_C[myChar].k, m:DEFR_C[myChar].m.slice() }; renderLoadout(); loSync(); };
 document.getElementById("btnHost").onclick=()=>{ const code=genCode(); myRoomCode=code; document.getElementById("roomCode").value=code; connect(code,true); };
+async function joinByCode(){ const inp=document.getElementById("roomCodeIn"); const code=(inp.value||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8); if(code.length<4){ netEl.textContent="❌ 房號至少 4 個字 — 檢查下有冇打錯"; return; } netEl.textContent="🔎 搵緊房 "+code+"…"; try{ const r=await fetch("/room-exists?code="+encodeURIComponent(code)); const j=await r.json(); if(!j.exists){ netEl.textContent="❌ 搵唔到房 "+code+" — 間房唔存在，檢查房號有冇打錯，或者叫 Host 再 send 過連結"; return; } myRoomCode=code; document.getElementById("roomCode").value=code; connect(code,false); }catch(e){ netEl.textContent="❌ 連唔到 server，檢查網絡再試"; } }
+document.getElementById("btnCodeJoin").onclick=joinByCode;
+const rciEl=document.getElementById("roomCodeIn"); if(rciEl&&rciEl.addEventListener)rciEl.addEventListener("keydown",e=>{ if(e.key==="Enter")joinByCode(); });
 document.getElementById("btnInvite").onclick=()=>{
  if(!myRoomCode){ netEl.textContent="開咗房先有連結 — 撳「開房」先"; return; }
  if(!location.protocol.startsWith("http")){ netEl.textContent="⚠️ 要用公開網址開房，條連結先有用"; return; }
@@ -1055,7 +1107,9 @@ document.getElementById("btnEscClose").onclick=()=>toggleEsc(false);
 addEventListener("keydown",e=>{ if(e.code==="Escape")toggleEsc(); });
 let menuShown=null;
 function syncMenu(){ const show=(state==="menu"||state==="lobby"||state==="over"); if(show!==menuShown){ menuShown=show; document.getElementById("menuOverlay").style.display=show?"flex":"none"; } }
-document.getElementById("btnStart").onclick=()=>{ if(mode==="server"){ netSend({type:"start",aiFill:aiFillOn()}); } else if(mode==="host")startOnlineMatch(); };
+document.getElementById("npcMinus").onclick=()=>{ aiNpcCount=Math.max(0, aiNpcCount-1); renderNpcRow(); };
+document.getElementById("npcPlus").onclick=()=>{ aiNpcCount=Math.min(npcMax(), aiNpcCount+1); renderNpcRow(); };
+document.getElementById("btnStart").onclick=()=>{ if(mode==="server"){ netSend({type:"start"}); } else if(mode==="host")startOnlineMatch(); };
 addEventListener("keydown",e=>{ if(e.code==="KeyR"&&state==="over"){ if(mode==="host")startOnlineMatch(); else if(mode==="server"&&mySlot===srvHostSeat)netSend({type:"start",aiFill:aiFillOn()}); } });
 // ---------- main loop ----------
 players=[]; // menu: no fake players shown — real people only
