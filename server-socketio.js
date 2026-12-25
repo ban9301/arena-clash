@@ -46,7 +46,7 @@ function mkPlayer(seat, kind, char) {
   return { i: seat, char: ci, kind, x: SPAWN[seat], y: FLOOR - 46, w: 34, h: 46, vx: 0, vy: 0,
     face: seat < 2 ? 1 : -1, hp: c.hp, maxhp: c.hp, mp: 0, alive: true, onGround: false, jumps: c.jumps,
     stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, skillCd: 0, slowT: 0, dragonT: 0, armT: 0, haste: 0,
-    diveT: 0, diveHit: null, grabT: 0, grabTarget: -1, grabbedBy: -1, vortexT: 0, skyPend: 0, chainStage: 0, chainWin: 0, rollT: 0, fBox: null, pressPend: 0,
+    diveT: 0, diveHit: null, grabT: 0, grabTarget: -1, grabbedBy: -1, vortexT: 0, skyPend: 0, chainStage: 0, chainWin: 0, rollT: 0, fBox: null, pressPend: 0, bufT: 0, bufD: 0,
     loadout: null, runes: null, rk: "", minors: [], conq: 0, conqT: 0, elec: {}, cometCd: 0, graspT: 0, shield1: 0, invisT: 0, counterT: 0, poisonNext: 0, poisonNextT: 0, poisonSrc: -1, poisonT: 0, poisonTick: 0, berserkT: 0, slamPend: 0, rf: "", rfT: 0, phaseT: 0, windT: 0, atkBox: null, stunGrace: 0, dodgeDir: 1, dropT: 0, chargeT: 0, charging: 0, tapL: -99, tapR: -99, dHold: 0, prevIn: blankIn() };
 }
 function clampX(p) { p.x = Math.max(0, Math.min(W - p.w, p.x)); }
@@ -365,6 +365,7 @@ function stepGame(g, inputFor) {
     if (p.vortexT > 0) p.vortexT--;
     for (const o of g.players) if (o !== p && o.alive && o.vortexT > 0 && p.dodge <= 0 && Math.abs(p.x - o.x) < 200 && Math.abs(p.y - o.y) < 90) { const dir = Math.sign(o.x - p.x) || p.face; const away = dir > 0 ? p.prevIn.l : p.prevIn.r; p.x += dir * (away ? 0.5 : 1.15); clampX(p); } // 狂噬旋渦: fine-pull, halved when the victim walks against it
     p.block = (inp.b && p.onGround && p.stun <= 0) ? 6 : Math.max(0, p.block - 1);
+    if (edge(p, inp, "t")) { p.bufT = 11; p.bufD = (inp.d && p.onGround) ? 1 : 0; } // skill-key press buffer: 11 ticks stored, capture tick consumes one decrement -> true 10-tick (~167ms) window: a press eaten by stun/cooldown is remembered, not lost
     if (p.stun <= 0) {
       const sp = c.speed * (p.block > 0 || p.charging ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1) * (p.haste > 0 ? 1.3 : 1) * (p.slowT > 0 ? 0.55 : 1) * (p.windT > 0 ? 1.18 : 1) * (p.phaseT > 0 ? 1.12 : 1) * (p.berserkT > 0 ? 1.2 : 1); // shadow-wave slow + rune speed windows
       if (inp.d && p.onGround) { p.vx = 0; } // crouch: rooted, sets up sweep / 波動 motion
@@ -446,7 +447,11 @@ function stepGame(g, inputFor) {
               g.shakeT = 3; g.hitstop = Math.max(g.hitstop, 5); } } }
       }
       if (!threw && edge(p, inp, "h") && p.atkCd <= 0 && !p.charging) { p.charging = 1; p.chargeT = 0; p.cancelWin = 0; }
-      if (edge(p, inp, "t")) { if (inp.d && p.onGround) skill3(g, p); else tech2(g, p); } // move 2; holding down turns it into skill 3 (two inputs max)
+      if (p.bufT > 0) { // fire the buffered skill press on the first tick the move can actually go off
+        if (p.bufD) { if (p.onGround && p.skillCd <= 0 && p.mp >= 20) { skill3(g, p); p.bufT = 0; } }
+        else if (p.techCd <= 0 && p.mp >= (p.char === 2 ? 12 : 17)) { tech2(g, p); p.bufT = 0; }
+        if (p.bufT > 0) p.bufT--;
+      }
       if (edge(p, inp, "g")) { const t = tierOf(p.mp); if (t) signature(g, p, t.D, t.cost); } // one-press signature at whatever tier the gauge holds
       if (edge(p, inp, "s") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; let done = false;
         const fwdH = (inp.r && p.face > 0) || (inp.l && p.face < 0), bkH = (inp.l && p.face > 0) || (inp.r && p.face < 0);
