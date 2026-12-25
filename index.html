@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Arena Clash — 四人對戰（血量制・唔擊退）</title>
+<style>
+ body{margin:0;background:#0b0b10;color:#eee;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;touch-action:manipulation}
+ h1{font-size:18px;margin:10px 0 4px;text-align:center}
+ #stage{position:relative;width:min(98vw,960px)}
+ canvas{background:#14141d;border:2px solid #333;box-shadow:0 0 40px rgba(0,0,0,.9);width:100%;height:auto;display:block}
+ .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px;align-items:center}
+ button,input,select{background:#22232e;color:#eee;border:1px solid #555;border-radius:6px;padding:7px 12px;font-size:14px}
+ button{cursor:pointer} button:hover{background:#33364a}
+ button.on{background:#2c5f8a;border-color:#7fd4ff}
+ .info{font-size:13px;color:#aaa;text-align:center;line-height:1.7;max-width:960px;padding:0 10px 14px}
+ #net{color:#7fd4ff;font-size:13px;min-height:18px}
+ #devBadge{color:#ffd23f;font-size:13px}
+ /* ---- touch controls (auto-shown on phone / iPad, hidden on desktop) ---- */
+ #touch{position:absolute;inset:0;pointer-events:none;display:none;z-index:5}
+ body[data-device="phone"] #touch,body[data-device="ipad"] #touch{display:block}
+ .tcl{position:absolute;bottom:4%;display:flex;gap:10px;pointer-events:none}
+ .tcl.left{left:3%} .tcl.right{right:3%}
+ .tbtn{pointer-events:auto;width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(20,20,32,.55);color:#fff;font-size:20px;font-weight:bold;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none;backdrop-filter:blur(2px)}
+ .tbtn:active,.tbtn.held{background:rgba(127,212,255,.55)}
+ .tbtn small{font-size:12px}
+ body[data-device="ipad"] .tbtn{width:76px;height:76px;font-size:24px}
+ body[data-device="phone"] .tbtn{width:54px;height:54px;font-size:18px}
+ @media (orientation:portrait){ body[data-device="phone"] h1{font-size:15px} }
+</style>
+</head>
+<body>
+<h1>⚔️ Arena Clash — 四人對戰（血量制・打人唔擊退・冇吹飛）</h1>
+<div class="row">
+ <button id="btnLocal2">▶▶ 本地雙人對戰（真人 P1 vs P2）</button>
+ <label style="font-size:13px;color:#aaa"><input type="checkbox" id="aiFill"> 🤖 AI補位（預設關 — 唔開就全真人）</label>
+ <span id="net"></span>
+</div>
+<div class="row">
+ <input id="serverUrl" size="26" value="">
+ <button id="btnHost">🎮 開房（權威Server）</button>
+ <button id="btnCloudHost">☁️ 雲端開房（外網・免server）</button>
+ <button id="btnCloudJoin">☁️ 雲端入房</button>
+ <input id="roomCode" size="8" placeholder="房號" style="text-transform:uppercase">
+ <button id="btnJoin">🚪 入房</button>
+ <button id="btnWatch">👀 觀戰入房</button>
+ <button id="btnInvite">🔗 複製邀請連結</button>
+ <button id="btnFull">⛶ 全螢幕</button>
+ <button id="btnStart" style="display:none;background:#2c5f8a">🚀 開始對戰（Host）</button>
+</div>
+<div class="row">
+ <span id="devBadge">偵測中…</span> <span id="pingEl" style="color:#7fd4ff;font-size:13px"></span>
+ <span>操作方式：</span>
+ <button data-cm="auto" class="cmBtn on">🤖 自動偵測</button>
+ <button data-cm="desktop" class="cmBtn">⌨️ 電腦鍵盤</button>
+ <button data-cm="phone" class="cmBtn">📱 手機觸控</button>
+ <button data-cm="ipad" class="cmBtn">📟 iPad觸控</button>
+ <button data-cm="gamepad" class="cmBtn">🎮 手掣</button>
+</div>
+<div id="stage">
+ <canvas id="cv" width="960" height="540"></canvas>
+ <div id="touch">
+  <div class="tcl left">
+   <div class="tbtn" data-k="l">◀</div>
+   <div class="tbtn" data-k="r">▶</div>
+   <div class="tbtn" data-k="j">⬆<small>跳</small></div>
+  </div>
+  <div class="tcl right">
+   <div class="tbtn" data-k="b"><small>格擋</small></div>
+   <div class="tbtn" data-k="s"><small>特殊</small></div>
+   <div class="tbtn" data-k="a"><small>攻擊</small></div>
+  </div>
+ </div>
+</div>
+<div class="info">
+ <b>玩法同大亂鬥最唔同：</b>冇擊退、冇吹飛落台，場地有牆圍住。打中只會扣血＋短硬直＋頓幀，打到 <b>HP=0 先輸</b>，最後生存者贏；99秒到計時就最高HP贏。<br>
+ <b>⌨️ 電腦鍵盤</b> — P1：WASD移動/跳・J攻擊・K特殊・L格擋 ｜ P2：方向鍵・<b>.</b>攻擊・<b>/</b>特殊・<b>,</b>格擋<br>
+ <b>📱 手機觸控</b> — 左邊 ◀▶⬆ 移動/跳，右邊 攻擊／特殊／格擋 大圓掣（支援多點觸控：㩒住行同時㩒攻擊得）<br>
+ <b>📟 iPad觸控</b> — 同手機但按鈕自動放大，方便㩒；接埋藍牙鍵盤/手掣都照用得<br>
+ <b>🎮 手掣（Xbox/PS）</b> — 插上手掣自動啟用：左搖桿/十字鍵移動、A跳、X攻擊、Y特殊、B格擋（P1用1號手掣、P2用2號手掣）<br>
+ 打中人儲氣，氣滿100撳特殊變<b>絕招</b>。裝置會按螢幕闊度＋有冇觸控<b>自動偵測</b>，亦可喺上面手動切換。<br>
+ <b>4個角色各有特殊技：</b>🔵騎士 升龍斬｜🟣刺客 影襲穿身（可三段跳）｜🟢法師 遠程波＋新星爆｜🔴蛮獸 地震波（硬皮減傷）。<br>
+ <b>線上：</b>Host開房出4位房號 → 朋友開同一頁面入房號入房（2-4人，未滿由AI補位，朋友入嚟即刻頂替AI）。外網朋友：用「☁️ 雲端開房／入房」（PeerJS 免費公共雲端，唔使開server）。「🎮 權威Server」模式：server 自己計晒移動/攻擊/血量（用你俾嗰套房間+seat+20Hz架構），client 只傳輸入，改唔到血同位置，防作弊；開法：node server-authoritative.js，再開 http://localhost:8080。預設全真人：冇真人入房唔會開局，AI補位要自己開個剔先有。
+</div>
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
+"use strict";
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const W=1800,H=540; // world width (side-scroll, camera follows)
+const GRAV=0.7,FLOOR=470;
+// ---------- audio (synth) ----------
+let AC=null; function ac(){ if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}} if(AC&&AC.state==="suspended")AC.resume(); return AC; }
+function beep(f,d,type,g,slide){ const a=ac(); if(!a)return; const o=a.createOscillator(),v=a.createGain(); o.type=type||"square"; o.frequency.value=f; if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),a.currentTime+d); v.gain.value=g||0.06; v.gain.exponentialRampToValueAtTime(0.001,a.currentTime+d); o.connect(v); v.connect(a.destination); o.start(); o.stop(a.currentTime+d); }
+function noise(d,g){ const a=ac(); if(!a)return; const len=a.sampleRate*d,buf=a.createBuffer(1,len,a.sampleRate),ch=buf.getChannelData(0); for(let i=0;i<len;i++)ch[i]=Math.random()*2-1; const s=a.createBufferSource(); s.buffer=buf; const f=a.createBiquadFilter(); f.type="bandpass"; f.frequency.value=1800; const v=a.createGain(); v.gain.value=g; v.gain.exponentialRampToValueAtTime(0.001,a.currentTime+d); s.connect(f); f.connect(v); v.connect(a.destination); s.start(); }
+const SFX={ hit(){noise(0.07,0.16);beep(160,0.07,"square",0.07,-80)}, block(){beep(900,0.06,"square",0.05,300)}, die(){beep(300,0.4,"sawtooth",0.1,-260)}, spc(){beep(500,0.15,"sawtooth",0.07,500)}, ult(){beep(200,0.35,"sawtooth",0.12,900)} };
+// ---------- chars ----------
+const CHARS=[
+ {name:"騎士",col:"#3fa9ff",speed:4.6,dmg:8,hp:110,jumps:2,range:52},
+ {name:"刺客",col:"#c05cff",speed:5.7,dmg:6,hp:90,jumps:3,range:46},
+ {name:"法師",col:"#3fe08a",speed:4.3,dmg:7,hp:95,jumps:2,range:52},
+ {name:"蛮獸",col:"#ff5340",speed:3.8,dmg:12,hp:140,jumps:2,range:56,armor:0.3},
+];
+const PLATS=[ {x:0,y:FLOOR,w:W,h:70}, {x:260,y:350,w:300,h:16}, {x:760,y:270,w:280,h:16}, {x:1240,y:350,w:300,h:16}, {x:560,y:150,w:220,h:16}, {x:1020,y:150,w:220,h:16} ];
+const SPAWN=[200,650,1150,1600];
+function mkPlayer(i){ const c=CHARS[i]; return {i,char:i,x:SPAWN[i],y:FLOOR-46,w:34,h:46,vx:0,vy:0,face:i<2?1:-1,hp:c.hp,maxhp:c.hp,mp:0,alive:true,onGround:false,jumps:c.jumps,stun:0,atkCd:0,atkT:0,combo:0,comboT:0,block:0,dodge:0,hitFlash:0,ai:(i>0),human:false,kind:'human',ultReady:false}; }
+let players=[],projs=[],parts=[],state="menu",winner=-1,timer=99*60,hitstop=0,shake=0,frame=0,localHumans=1;
+let mode="offline"; // offline | host | guest
+let mySlot=0, remoteInputs={}; // host: slot->input ; guest: my input sent
+function aiFillOn(){ const el=document.getElementById("aiFill"); return !!(el&&el.checked); }
+function resetGame(partsList){ players=partsList.map(pt=>{ const p=mkPlayer(pt.slot); p.kind=pt.kind; p.ai=(pt.kind==="ai"); p.human=!p.ai; return p; });
+ projs=[]; parts=[]; timer=99*60; winner=-1; state="fight"; }
+function buildParticipants(){
+ const list=[{slot:0,kind:"human"}];
+ if(mode==="offline"){ list.push({slot:1,kind:"human"}); }
+ else { for(const sl of Array.from(remoteJoined).sort())list.push({slot:sl,kind:"remote"}); }
+ if(aiFillOn()){ for(let sl=0;sl<4;sl++)if(!list.find(x=>x.slot===sl))list.push({slot:sl,kind:"ai"}); }
+ return list;
+}
+function humanCount(){ if(mode==="offline")return 2; return 1+remoteJoined.size; }
+// ---------- input ----------
+const keys={};
+addEventListener("keydown",e=>{ keys[e.code]=true; if(["ArrowUp","ArrowDown","Space"].includes(e.code))e.preventDefault(); if(e.code==="KeyR"&&(state==="over")&&mode==="offline")startOffline(); });
+addEventListener("keyup",e=>{ keys[e.code]=false; });
+function blankIn(){ return {l:0,r:0,j:0,a:0,s:0,b:0}; }
+// ---------- device auto-detection + control schemes ----------
+const touchState=blankIn();
+let controlMode="auto", detectedDevice="desktop";
+function detectDevice(){
+ const w=window.innerWidth||960;
+ const coarse=window.matchMedia&&window.matchMedia("(pointer:coarse)").matches;
+ const touch=coarse||("ontouchstart" in window)||(navigator.maxTouchPoints>0);
+ let dev="desktop";
+ if(touch&&w<820)dev="phone"; else if(touch)dev="ipad"; // touch + >=820px wide = iPad/tablet
+ detectedDevice=dev;
+ const eff=controlMode==="auto"?dev:(controlMode==="gamepad"?"desktop":controlMode);
+ document.body.dataset.device=eff;
+ const names={desktop:"⌨️ 電腦（鍵盤）",phone:"📱 手機（觸控）",ipad:"📟 iPad／平板（觸控）"};
+ const gp=gamepadCount();
+ document.getElementById("devBadge").textContent="偵測到："+(names[dev]||dev)+(gp?(" ＋ 🎮 手掣 x"+gp):"")+(controlMode!=="auto"?("｜手動模式："+controlMode):"");
+}
+function gamepadCount(){ try{ return Array.from(navigator.getGamepads?navigator.getGamepads():[]).filter(Boolean).length; }catch(e){ return 0; } }
+function padInput(slot){
+ const inp=blankIn(); let pads=[]; try{ pads=navigator.getGamepads?navigator.getGamepads():[]; }catch(e){}
+ const g=pads&&pads[slot]; if(!g)return inp;
+ const ax=g.axes[0]||0;
+ if(ax<-0.35||(g.buttons[14]&&g.buttons[14].pressed))inp.l=1;
+ if(ax>0.35||(g.buttons[15]&&g.buttons[15].pressed))inp.r=1;
+ const B=i=>g.buttons[i]&&g.buttons[i].pressed;
+ if(B(0)||B(12))inp.j=1; // A / dpad-up = jump
+ if(B(2))inp.a=1;        // X = attack
+ if(B(3))inp.s=1;        // Y = special
+ if(B(1)||B(5))inp.b=1;  // B / RB = block
+ return inp;
+}
+function mergeInp(dst,src){ for(const k of ["l","r","j","a","s","b"])if(src[k])dst[k]=1; return dst; }
+// touch buttons: pointer events = true multi-touch (each button tracks its own pointer)
+document.querySelectorAll(".tbtn").forEach(btn=>{
+ const k=btn.dataset.k;
+ const on=e=>{ e.preventDefault(); ac(); touchState[k]=1; btn.classList.add("held"); try{btn.setPointerCapture(e.pointerId);}catch(err){} };
+ const off=e=>{ touchState[k]=0; btn.classList.remove("held"); };
+ btn.addEventListener("pointerdown",on);
+ btn.addEventListener("pointerup",off);
+ btn.addEventListener("pointercancel",off);
+ btn.addEventListener("lostpointercapture",off);
+ btn.addEventListener("contextmenu",e=>e.preventDefault());
+});
+document.querySelectorAll(".cmBtn").forEach(b=>{ b.onclick=()=>{ controlMode=b.dataset.cm; document.querySelectorAll(".cmBtn").forEach(x=>x.classList.toggle("on",x===b)); detectDevice(); }; });
+document.getElementById("btnFull").onclick=()=>{ const st=document.getElementById("stage"); if(document.fullscreenElement)document.exitFullscreen(); else if(st.requestFullscreen)st.requestFullscreen(); };
+addEventListener("resize",detectDevice);
+addEventListener("orientationchange",()=>setTimeout(detectDevice,200));
+addEventListener("gamepadconnected",detectDevice);
+addEventListener("gamepaddisconnected",detectDevice);
+function readLocal(slot){
+ const inp=blankIn();
+ if(slot===0){ inp.l=keys.KeyA?1:0; inp.r=keys.KeyD?1:0; inp.j=keys.KeyW?1:0; inp.a=keys.KeyJ?1:0; inp.s=keys.KeyK?1:0; inp.b=keys.KeyL?1:0; mergeInp(inp,touchState); }
+ else if(slot===1){ inp.l=keys.ArrowLeft?1:0; inp.r=keys.ArrowRight?1:0; inp.j=keys.ArrowUp?1:0; inp.a=keys.Numpad1||keys.Period?1:0; inp.s=keys.Numpad2||keys.Slash?1:0; inp.b=keys.Numpad3||keys.Comma?1:0; }
+ mergeInp(inp,padInput(slot)); // gamepad works on every device type
+ return inp;
+}
+const prevIn={}; function edge(inp,slot,key){ const p=(prevIn[slot]&&prevIn[slot][key])?1:0; return inp[key]&&!p; }
+// ---------- AI ----------
+function aiInput(p){
+ const inp=blankIn(); if(!p.alive)return inp;
+ let best=null,bd=1e9; for(const q of players){ if(q!==p&&q.alive){ const d=Math.abs(q.x-p.x)+Math.abs(q.y-p.y)*0.6; if(d<bd){bd=d;best=q;} } }
+ if(!best)return inp;
+ const dx=best.x-p.x, range=CHARS[p.char].range;
+ if(Math.abs(dx)>range*0.8){ if(dx<0)inp.l=1; else inp.r=1; }
+ else { // in range: fight
+   if(Math.random()<0.55)inp.a=1;
+   if(p.mp>=30&&Math.random()<0.06)inp.s=1;
+   if(Math.random()<0.03)inp.b=1;
+ }
+ if(best.y<p.y-60&&Math.random()<0.25)inp.j=1;
+ if(p.y>FLOOR-40&&best.y<p.y-80)inp.j=1; // get up to platforms
+ if(Math.random()<0.008)inp.j=1;
+ return inp;
+}
+// ---------- combat ----------
+function hurt(att,def,dmg,opts){
+ opts=opts||{}; if(!def.alive||def.dodge>0)return;
+ let d=dmg; if(def.block>0&&!opts.unblock){ d=Math.round(d*0.2); SFX.block(); def.mp=Math.min(100,def.mp+4); }
+ else SFX.hit();
+ if(CHARS[def.char].armor)d=Math.round(d*(1-CHARS[def.char].armor));
+ def.hp-=d; def.hitFlash=6; if(!opts.noStun)def.stun=Math.max(def.stun,opts.stun||10);
+ // *** NO KNOCKBACK: position is NOT pushed by hits. Only tiny separation handled in physics. ***
+ att.mp=Math.min(100,att.mp+(opts.mpGain||8)); att.combo++; att.comboT=50;
+ hitstop=Math.max(hitstop,opts.hitstop||4); shake=Math.max(shake,2);
+ spawnParts(def.x+def.w/2,def.y+20,att===def?"#fff":CHARS[att.char].col,5);
+ if(def.hp<=0){ def.hp=0; def.alive=false; SFX.die(); spawnParts(def.x+def.w/2,def.y+23,"#ffffff",26); shake=8; checkEnd(); }
+}
+function melee(p){
+ const c=CHARS[p.char];
+ for(const q of players){ if(q===p||!q.alive)continue;
+   const inX = p.face>0 ? (q.x+q.w>p.x+p.w-6 && q.x<p.x+p.w+c.range) : (q.x<p.x+6 && q.x+q.w>p.x-c.range);
+   const inY = Math.abs((q.y+q.h/2)-(p.y+p.h/2))<56;
+   if(inX&&inY)hurt(p,q,c.dmg);
+ }
+}
+function special(p){
+ const c=CHARS[p.char], ult=p.mp>=100, cost=ult?100:30;
+ if(p.mp<30)return; p.mp-=cost; const D=ult?2:1;
+ if(p.char===0){ // knight rising slash
+   p.vy=-11; melee(p); for(const q of players){ if(q!==p&&q.alive&&Math.abs(q.x-p.x)<70&&q.y<p.y+40)hurt(p,q,Math.round(10*D),{stun:16}); } SFX.spc();
+ } else if(p.char===1){ // assassin shadow dash THROUGH target (no knockback, passes through)
+   const from=p.x; p.x+=p.face*(ult?300:190); clampX(p); for(const q of players){ if(q!==p&&q.alive&&((p.face>0&&q.x>from&&q.x<p.x)||(p.face<0&&q.x<from&&q.x>p.x))&&Math.abs(q.y-p.y)<50)hurt(p,q,Math.round(11*D),{stun:14}); } spawnParts(p.x+p.w/2,p.y+23,c.col,14); SFX.spc();
+ } else if(p.char===2){ // mage nova / bolt handled in light attack
+   for(const q of players){ if(q!==p&&q.alive&&Math.hypot(q.x-p.x,q.y-p.y)<(ult?170:120))hurt(p,q,Math.round(12*D),{stun:15}); } spawnParts(p.x+p.w/2,p.y+23,c.col,22); SFX.spc();
+ } else { // brute ground slam shockwave along ground/platforms
+   for(const q of players){ if(q!==p&&q.alive&&Math.abs(q.x-p.x)<(ult?260:170)&&Math.abs(q.y-p.y)<70)hurt(p,q,Math.round(13*D),{stun:18}); } shake=10; spawnParts(p.x+p.w/2,FLOOR,"#ffb03a",24); SFX.spc();
+ }
+ if(ult)SFX.ult();
+}
+function clampX(p){ p.x=Math.max(0,Math.min(W-p.w,p.x)); }
+function spawnParts(x,y,col,n){ for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-0.5)*7,vy:(Math.random()-0.5)*7-2,life:22+Math.random()*14,col}); }
+function checkEnd(){ const alive=players.filter(p=>p.alive); if(alive.length<=1&&state==="fight"){ state="over"; winner=alive.length?alive[0].i:-1; if(mode==="host")netSend({t:"end",winner}); } }
+// ---------- update (host / offline authoritative) ----------
+function stepGame(getInput){
+ if(hitstop>0){ hitstop--; return; }
+ frame++;
+ if(state==="fight"){ timer--; if(timer<=0){ state="over"; let bh=-1; winner=-1; for(const p of players)if(p.alive&&p.hp>bh){bh=p.hp;winner=p.i;} if(mode==="host")netSend({t:"end",winner}); } }
+ for(const p of players){
+   if(!p.alive)continue;
+   const inp=getInput(p); const c=CHARS[p.char];
+   if(p.atkCd>0)p.atkCd--; if(p.stun>0)p.stun--; if(p.dodge>0)p.dodge--; if(p.hitFlash>0)p.hitFlash--; if(p.comboT>0){p.comboT--; if(!p.comboT)p.combo=0;}
+   p.block=(inp.b&&p.onGround&&p.stun<=0)?6:Math.max(0,p.block-1);
+   if(p.stun<=0){
+     const sp=c.speed*(p.block>0?0.35:1);
+     if(inp.l){p.vx=-sp;p.face=-1;} else if(inp.r){p.vx=sp;p.face=1;} else p.vx*=0.6;
+     if(edge(inp,p.i,"j")&&p.jumps>0){ p.vy=-12.5; p.jumps--; noise(0.03,0.03); }
+     if(edge(inp,p.i,"b")&&!p.onGround){ p.dodge=12; } // air dodge i-frames
+     if(edge(inp,p.i,"a")&&p.atkCd<=0){
+       p.atkCd= p.char===1?14:20; p.atkT=8;
+       if(p.char===2){ projs.push({x:p.x+p.w/2+p.face*22,y:p.y+18,vx:p.face*9,owner:p.i,dmg:c.dmg,life:60}); SFX.spc(); }
+       else melee(p);
+     }
+     if(edge(inp,p.i,"s"))special(p);
+   } else p.vx*=0.5;
+   prevIn[p.i]=Object.assign({},inp);
+   p.vy+=GRAV; if(p.vy>16)p.vy=16;
+   p.x+=p.vx; clampX(p);
+   const wasGround=p.onGround; p.onGround=false;
+   p.y+=p.vy;
+   for(const pl of PLATS){ if(p.vy>=0&&p.x+p.w>pl.x+4&&p.x<pl.x+pl.w-4){ const feet=p.y+p.h; if(feet>=pl.y&&feet-p.vy<=pl.y+14){ p.y=pl.y-p.h; p.vy=0; p.onGround=true; p.jumps=c.jumps; } } }
+   if(p.y>FLOOR+200){ p.y=FLOOR-p.h; } // safety, arena is enclosed — no ring-out deaths
+ }
+ // projectiles
+ for(const pr of projs){ pr.x+=pr.vx; pr.life--;
+   for(const q of players){ if(q.alive&&q.i!==pr.owner&&Math.abs(q.x+q.w/2-pr.x)<24&&Math.abs(q.y+q.h/2-pr.y)<30){ hurt(players[pr.owner],q,pr.dmg); pr.life=0; } }
+   if(pr.x<0||pr.x>W)pr.life=0;
+ }
+ projs=projs.filter(p=>p.life>0);
+ for(const pt of parts){ pt.x+=pt.vx; pt.y+=pt.vy; pt.vy+=0.2; pt.life--; }
+ parts=parts.filter(p=>p.life>0);
+ if(shake>0)shake*=0.85;
+}
+// ---------- render ----------
+function draw(){
+ if(mode==="server")renderFromBuffer();
+ ctx.clearRect(0,0,cv.width,cv.height);
+ let camX=0;
+ if(players.length){ let cx=0,n=0; for(const p of players)if(p.alive){cx+=p.x+p.w/2;n++;} if(n)camX=Math.max(0,Math.min(W-cv.width,cx/n-cv.width/2)); }
+ const shx=(Math.random()-0.5)*shake, shy=(Math.random()-0.5)*shake;
+ ctx.save(); ctx.translate(-camX+shx,shy);
+ // parallax bg
+ ctx.fillStyle="#191924"; ctx.fillRect(camX,0,cv.width,540);
+ ctx.fillStyle="#20202e"; for(let i=0;i<10;i++){ const x=Math.floor((camX*0.4+i*220)/220)*220-camX*0.4%220; ctx.fillRect(camX+x-100,120,120,350); }
+ ctx.fillStyle="#2c2c40"; ctx.fillRect(0,0,W,540);
+ ctx.fillStyle="#191924"; ctx.fillRect(camX,0,cv.width,540);
+ ctx.fillStyle="#232334"; for(let x=0;x<W;x+=180)ctx.fillRect(x,90,90,380);
+ // walls (enclosed arena — the anti-Smash rule, made visible)
+ ctx.fillStyle="#ffd23f"; ctx.fillRect(0,60,8,410); ctx.fillRect(W-8,60,8,410);
+ ctx.font="12px sans-serif"; ctx.fillText("🧱牆",6,55); ctx.fillText("🧱牆",W-46,55);
+ // platforms
+ for(const pl of PLATS){ ctx.fillStyle=pl.y===FLOOR?"#3a3a52":"#4a4a68"; ctx.fillRect(pl.x,pl.y,pl.w,pl.h); ctx.fillStyle="#6a6a90"; ctx.fillRect(pl.x,pl.y,pl.w,3); }
+ // projectiles
+ for(const pr of projs){ ctx.fillStyle="#7dffb0"; ctx.beginPath(); ctx.arc(pr.x,pr.y,7,0,7); ctx.fill(); }
+ // players
+ for(const p of players){ if(!p.alive)continue; const c=CHARS[p.char];
+   if(p.dodge>0){ ctx.globalAlpha=0.45; }
+   ctx.fillStyle=p.hitFlash>0?"#ffffff":c.col;
+   ctx.fillRect(p.x,p.y,p.w,p.h); // body (placeholder art — gameplay first, sprites last)
+   ctx.fillStyle="#111"; const ex=p.face>0?p.x+22:p.x+6; ctx.fillRect(ex,p.y+12,6,6); // eye = facing
+   ctx.fillStyle=c.col; ctx.fillRect(p.x-4,p.y-10,p.w+8,5); // headband in player colour
+   if(p.atkT>0){ p.atkT--; ctx.strokeStyle="#fff"; ctx.lineWidth=4; ctx.beginPath(); const cxp=p.x+p.w/2+p.face*30; ctx.moveTo(cxp,p.y+8); ctx.lineTo(cxp+p.face*22,p.y+30); ctx.stroke(); }
+   if(p.block>0){ ctx.strokeStyle="#9fdcff"; ctx.lineWidth=3; ctx.strokeRect(p.x-6,p.y-4,p.w+12,p.h+8); }
+   ctx.globalAlpha=1;
+   ctx.fillStyle="#fff"; ctx.font="bold 12px sans-serif"; ctx.textAlign="center";
+   ctx.fillText("P"+(p.i+1)+" "+c.name+(p.ai?" 🤖":p.kind==="remote"?" 🌐":" 🧑"),p.x+p.w/2,p.y-18); ctx.textAlign="left";
+   if(p.combo>=3){ ctx.fillStyle="#ffd23f"; ctx.font="bold 14px sans-serif"; ctx.fillText(p.combo+" 連擊!",p.x-6,p.y-32); }
+ }
+ for(const pt of parts){ ctx.globalAlpha=Math.max(0,pt.life/30); ctx.fillStyle=pt.col; ctx.fillRect(pt.x-3,pt.y-3,6,6); ctx.globalAlpha=1; }
+ ctx.restore();
+ // HUD
+ players.forEach((p,i)=>{ const x=14+i*238,y=10; ctx.fillStyle="rgba(0,0,0,.55)"; ctx.fillRect(x,y,226,44);
+   ctx.fillStyle=CHARS[p.char].col; ctx.fillRect(x+6,y+6,214*(Math.max(0,p.hp)/p.maxhp),13);
+   ctx.strokeStyle="#666"; ctx.strokeRect(x+6,y+6,214,13);
+   ctx.fillStyle="#ffd23f"; ctx.fillRect(x+6,y+24,214*(p.mp/100),7);
+   ctx.fillStyle="#fff"; ctx.font="bold 12px sans-serif"; ctx.fillText("P"+(i+1)+" "+CHARS[p.char].name+"  HP "+Math.max(0,Math.ceil(p.hp))+(p.alive?"":" 💀"),x+8,y+17);
+ });
+ ctx.fillStyle="#fff"; ctx.font="bold 20px sans-serif"; ctx.textAlign="center";
+ if(state==="fight")ctx.fillText(Math.ceil(timer/60),480,34);
+ if(state==="menu"){ ctx.font="bold 26px sans-serif"; ctx.fillText("真人對戰：本地雙人，或開房等朋友入嚟（預設冇AI，唔會扮有人）",480,270); }
+ if(state==="over"){ ctx.fillStyle="rgba(0,0,0,.6)"; ctx.fillRect(0,200,960,140); ctx.fillStyle="#ffd23f"; ctx.font="bold 34px sans-serif"; ctx.fillText(winner>=0?("🏆 P"+(winner+1)+" "+CHARS[winner].name+" 贏！"):"和局",480,262); ctx.fillStyle="#fff"; ctx.font="16px sans-serif"; ctx.fillText("撳 R 再嚟一局（線上由 Host 撳 R 會同步重開）",480,296); }
+ if(state==="lobby"){ ctx.fillStyle="#fff"; ctx.font="bold 22px sans-serif"; ctx.fillText(mode==="host"?("🏠 房間等緊真人… 而家 "+humanCount()+"/4 人"+(humanCount()>=2?"，撳「開始對戰」開打！":"（至少2個真人先開得）")):"等 Host 開始…（房內真人會同步）",480,290); }
+ if(mode==="guest"&&state==="menu"){ ctx.fillStyle="#fff"; ctx.font="18px sans-serif"; ctx.fillText("等 Host 開始…",480,300); }
+ ctx.textAlign="left";
+}
+// ---------- networking (WebSocket LAN server OR PeerJS cloud — same host-authoritative protocol) ----------
+let ws=null, remoteJoined=new Set(), transport="ws"; // "ws" | "peer"
+let peer=null, peerConns={}, guestConn=null; // host: slot->conn ; guest: conn to host
+const netEl=document.getElementById("net");
+const urlEl=document.getElementById("serverUrl");
+urlEl.value=(location.protocol.startsWith("http")?((location.protocol==="https:"?"wss://":"ws://")+location.host):"ws://localhost:8080");
+function netSend(o){ // host -> all guests ; guest -> host
+ if(transport==="peer"){
+   if(mode==="host"){ for(const sl in peerConns){ try{peerConns[sl].send(o);}catch(e){} } }
+   else if(guestConn&&guestConn.open){ try{guestConn.send(o);}catch(e){} }
+ } else if(ws&&ws.readyState===1){ ws.send(JSON.stringify(o)); }
+}
+function genCode(){ const s="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c=""; for(let i=0;i<4;i++)c+=s[Math.floor(Math.random()*s.length)]; return c; }
+let srvHostSeat=-1, srvPlayerId=null, isSpectator=false;
+function showStartBtn(){ const b=document.getElementById("btnStart"); const srvOK=(mode==="server"&&!isSpectator&&mySlot>=0&&mySlot===srvHostSeat&&(state==="lobby"||state==="over")); b.style.display=((mode==="host"&&(state==="lobby"||state==="over"))||srvOK)?"":"none"; }
+function enterLobby(){ state="lobby"; players=[mkPlayer(0)]; players[0].kind="human"; showStartBtn(); broadcastLobby(); }
+function broadcastLobby(){ if(mode==="host")netSend({t:"lobby",count:humanCount()}); }
+function startOnlineMatch(){
+ if(humanCount()<2&&!aiFillOn()){ netEl.textContent="⚠️ 得 "+humanCount()+" 個真人 — 等多個朋友入房先開得（或者開AI補位）"; return; }
+ resetGame(buildParticipants()); netSend({t:"start"}); showStartBtn();
+ netEl.textContent="🚀 開打！真人 "+humanCount()+" 人"+(aiFillOn()?" + AI補位":"（全真人，冇AI）");
+}
+function handleNetMsg(m,slotHint){
+ if(m.t==="joined"){ mySlot=m.slot; state="lobby"; players=[];
+   netEl.textContent="✅ 房 "+m.room+"｜你係 P"+(m.slot+1)+"（真人）｜等 Host 開始";
+ }
+ else if(m.t==="full"){ netEl.textContent="❌ 房已滿（4人）"; }
+ else if(m.t==="error"){ netEl.textContent="❌ "+m.msg; }
+ else if(m.t==="lobby"&&mode==="guest"){ netEl.textContent="🏠 房內真人 "+m.count+"/4｜等 Host 開始…"; }
+ else if(m.t==="peer-joined"){ if(mode==="host"){ remoteJoined.add(m.slot); netEl.textContent="👋 真人 P"+(m.slot+1)+" 入咗房（"+humanCount()+"/4）"; broadcastLobby(); showStartBtn(); } }
+ else if(m.t==="peer-left"){ netEl.textContent="👋 P"+(m.slot+1)+" 離開咗";
+   if(mode==="host"){ remoteJoined.delete(m.slot); const p=players.find(x=>x.i===m.slot); if(state==="fight"&&p&&p.alive){ p.alive=false; spawnParts(p.x+p.w/2,p.y+23,"#fff",18); checkEnd(); if(state==="fight"&&humanCount()<2&&!aiFillOn()){ state="over"; winner=-1; netSend({t:"end",winner:-1,reason:"left"}); } } broadcastLobby(); showStartBtn(); } }
+ else if(m.t==="in"&&mode==="host"){ remoteInputs[slotHint!=null?slotHint:m.slot]=m.inp; }
+ else if(m.t==="start"&&mode==="guest"){ state="fight"; }
+ else if(m.t==="end"&&mode==="guest"){ state="over"; winner=m.winner; if(m.reason==="left")netEl.textContent="⚠️ 有真人離開，得返唔夠人，今局結束"; }
+ else if(m.t==="snap"&&mode==="guest"){ applySnap(m); }
+}
+// ---------- Socket.IO client (server mode): built-in reconnection + connection state recovery ----------
+function loadSIO(cb, urlHttp){
+ if(window.io){ cb(); return; }
+ const trySrc=(srcs)=>{ if(!srcs.length){ netEl.textContent="❌ 載入唔到 Socket.IO client（離線？）"; return; }
+   const sc=document.createElement("script"); sc.src=srcs[0]; sc.onload=()=>cb(); sc.onerror=()=>trySrc(srcs.slice(1)); document.head.appendChild(sc); };
+ trySrc([urlHttp.replace(/\/$/,"")+"/socket.io/socket.io.js", "https://cdn.socket.io/4.8.1/socket.io.min.js"]);
+}
+let connectWatch=false;
+function stopServerConn(){ if(sio){ try{ sio.disconnect(); }catch(e){} sio=null; } sioActive=false; }
+function connect(code,asHost,watch){ connectWatch=!!watch; transport="sio"; ac(); stopServerConn();
+ const urlHttp=urlEl.value.trim().replace(/^ws:/,"http:").replace(/^wss:/,"https:");
+ netEl.textContent="連接中…（Socket.IO 權威 Server）";
+ loadSIO(()=>{
+   sio=io(urlHttp,{ reconnectionDelay:1000, reconnectionDelayMax:30000, reconnectionAttempts:Infinity, transports:["websocket","polling"] });
+   sioActive=true;
+   ["joined","roster","started","state","error","peer-left"].forEach(ev=>{ sio.on(ev,(m)=>handleServerMsg(Object.assign({},m,{type:ev}),code)); });
+   sio.on("connect",()=>{
+     if(sio.recovered){ netEl.textContent="♻️ 連線已恢復 — session 同未收到嘅封包自動補返（Socket.IO connection state recovery）"; return; }
+     const saved=sessionStorage.getItem("ac-room")===code?sessionStorage.getItem("ac-pid"):null;
+     sio.emit("join",{ roomId:code, playerId:saved||undefined, watch:!!connectWatch });
+   });
+   sio.on("disconnect",(reason)=>{ if(mode==="server")netEl.textContent="🔌 斷咗線（"+reason+"），Socket.IO 自動重連中…短斷線會自動恢復 session，長斷線 server 保留你個位 20 秒"; });
+ }, urlHttp);
+}
+function handleServerMsg(m,code){
+ if(m.type==="joined"){ mode="server"; isSpectator=!!m.spectator; mySlot=m.spectator?-1:m.seat; srvPlayerId=m.playerId; srvHostSeat=m.hostSeat; if(!m.spectator){ sessionStorage.setItem("ac-pid",m.playerId); sessionStorage.setItem("ac-room",code); }
+   state=(m.phase==="fight")?"fight":"lobby"; players=[];
+   netEl.textContent=m.spectator?("👀 觀戰中：房 "+m.roomId+"（唔佔位、唔影響對局）"):("✅ 房 "+m.roomId+"｜你係 P"+(m.seat+1)+(m.seat===m.hostSeat?"（Host・你話事開局）":"")+"｜Server 權威同步中"); showStartBtn(); }
+ else if(m.type==="roster"){ srvHostSeat=m.players.length?Math.min.apply(null,m.players.map(p=>p.seat)):-1;
+   if(mode==="server"&&state!=="fight")netEl.textContent="🏠 房內真人 "+m.players.length+"/4（P"+m.players.map(p=>p.seat+1).join("、P")+"）"+(mySlot===srvHostSeat?" — 撳「開始對戰」開打（至少2真人）":" — 等 Host 開局");
+   showStartBtn(); }
+ else if(m.type==="started"){ state="fight"; snapBuf=[]; pendingInputs=[]; mySeq=0; netEl.textContent="🚀 開打！（Server 計晒血量/攻擊，client 改唔到）"; showStartBtn(); }
+ else if(m.type==="pong"){ const ms=Date.now()-m.t; const pe=document.getElementById("pingEl"); if(pe)pe.textContent="📶 "+ms+" ms"; }
+ else if(m.type==="state"){ pushSnap(m); reconcile(m); if(m.roomPhase==="fight")state="fight"; else if(m.roomPhase==="over"){ state="over"; winner=m.winner; showStartBtn(); } }
+ else if(m.type==="left"){ netEl.textContent="👋 P"+(m.seat+1)+" 離開咗（席位保留20秒等佢重連）"; }
+ else if(m.type==="error"){ netEl.textContent="❌ "+(m.reason==="room_full"?"房已滿（4人）":m.reason==="need_2_humans"?"唔夠2個真人開唔到局（或者開AI補位）":m.reason==="not_host"?"得 Host 可以開局":m.reason); }
+}
+
+// ---------- snapshot interpolation buffer (render 100 ms behind, keep last 10) + client prediction ----------
+let snapBuf=[], mySeq=0, pendingInputs=[], lastInputAt=0, lastPingAt=0;
+function pushSnap(m){ snapBuf.push({t:performance.now(),m}); if(snapBuf.length>10)snapBuf.shift(); }
+function edgeP(p,inp,k){ const was=p.prevIn&&p.prevIn[k]?1:0; return inp[k]&&!was; }
+function stepOwn(p,inp){ // movement-only prediction for MY player (attacks/HP stay server-authoritative)
+ const c=CHARS[p.char];
+ if(p.atkCd>0)p.atkCd--; if(p.stun>0)p.stun--; if(p.dodge>0)p.dodge--;
+ p.block=(inp.b&&p.onGround&&p.stun<=0)?6:Math.max(0,p.block-1);
+ if(p.stun<=0){ const sp=c.speed*(p.block>0?0.35:1);
+   if(inp.l){p.vx=-sp;p.face=-1;} else if(inp.r){p.vx=sp;p.face=1;} else p.vx*=0.6;
+   if(edgeP(p,inp,"j")&&p.jumps>0){p.vy=-12.5;p.jumps--;}
+   if(edgeP(p,inp,"b")&&!p.onGround)p.dodge=12;
+ } else p.vx*=0.5;
+ p.prevIn=Object.assign({},inp);
+ p.vy+=GRAV; if(p.vy>16)p.vy=16; p.x+=p.vx; clampX(p); p.onGround=false; p.y+=p.vy;
+ for(const pl of PLATS){ if(p.vy>=0&&p.x+p.w>pl.x+4&&p.x<pl.x+pl.w-4){ const feet=p.y+p.h; if(feet>=pl.y&&feet-p.vy<=pl.y+14){p.y=pl.y-p.h;p.vy=0;p.onGround=true;p.jumps=c.jumps;} } }
+}
+function reconcile(m){ // server snapshot is truth for my player: reset to it, then replay my un-acked inputs
+ if(isSpectator||mySlot<0)return;
+ const s2=m.players.find(x=>x.seat===mySlot); if(!s2)return;
+ const p=players.find(x=>x.i===mySlot); if(!p)return;
+ p.x=s2.x; p.y=s2.y; p.vx=0; p.vy=0;
+ pendingInputs=pendingInputs.filter(pi=>pi.seq>(s2.sq||0));
+ for(const pi of pendingInputs){ for(let k=0;k<3;k++)stepOwn(p,pi.inp); }
+}
+function renderFromBuffer(){ // other players: interpolate between the two snapshots around (now - 100 ms)
+ if(!snapBuf.length)return;
+ const rt=performance.now()-100;
+ let a=snapBuf[0], b=snapBuf[snapBuf.length-1];
+ for(let i=0;i<snapBuf.length;i++){ if(snapBuf[i].t<=rt)a=snapBuf[i]; if(snapBuf[i].t>rt){ b=snapBuf[i]; break; } if(i===snapBuf.length-1)b=snapBuf[i]; }
+ const alpha=(b.t>a.t)?Math.max(0,Math.min(1,(rt-a.t)/(b.t-a.t))):1;
+ const latest=snapBuf[snapBuf.length-1].m;
+ timer=latest.timer; winner=latest.winner;
+ const key=latest.players.map(p=>p.seat).join(",");
+ if(players.length!==latest.players.length||players.map(p=>p.i).join(",")!==key){
+   players=latest.players.map(s2=>{ const p=mkPlayer(s2.ch); p.i=s2.seat; p.char=s2.ch; p.kind=s2.kd; p.ai=(s2.kd==="ai"); p.human=!p.ai; p.x=s2.x; p.y=s2.y; return p; });
+ }
+ latest.players.forEach((sL,i)=>{ const p=players[i]; if(!p)return;
+   p.hp=sL.hp; p.maxhp=sL.maxhp; p.mp=sL.mp; p.alive=sL.al; p.face=sL.f; p.atkT=sL.at?6:p.atkT; p.block=sL.bl?5:0; p.dodge=sL.dg?5:0; p.combo=sL.cb;
+   if(sL.seat===mySlot&&!isSpectator)return; // my position comes from prediction, not the buffer
+   const ea=a.m.players.find(x=>x.seat===sL.seat), eb=b.m.players.find(x=>x.seat===sL.seat);
+   if(ea&&eb){ p.x=ea.x+(eb.x-ea.x)*alpha; p.y=ea.y+(eb.y-ea.y)*alpha; }
+   else if(eb){ p.x=eb.x; p.y=eb.y; }
+ });
+ projs=latest.projs.map(o=>({x:o.x,y:o.y,vx:0,owner:0,dmg:0,life:99}));
+}
+function applyServerState(m){
+ timer=m.timer; winner=m.winner;
+ const key=m.players.map(p=>p.seat).join(",");
+ if(players.length!==m.players.length||players.map(p=>p.i).join(",")!==key){
+   players=m.players.map(s2=>{ const p=mkPlayer(s2.ch); p.i=s2.seat; p.char=s2.ch; p.kind=s2.kd; p.ai=(s2.kd==="ai"); p.human=!p.ai; p.x=s2.x; p.y=s2.y; return p; });
+ }
+ m.players.forEach((s2,i)=>{ const p=players[i]; if(!p)return; p.tx=s2.x; p.ty=s2.y; if(Math.abs(p.x-s2.x)>500)p.x=s2.x; if(Math.abs(p.y-s2.y)>500)p.y=s2.y; p.face=s2.f; p.hp=s2.hp; p.maxhp=s2.maxhp; p.mp=s2.mp; p.alive=s2.al; p.atkT=s2.at?6:p.atkT; p.block=s2.bl?5:0; p.dodge=s2.dg?5:0; p.combo=s2.cb; });
+ projs=m.projs.map(o=>({x:o.x,y:o.y,vx:0,owner:0,dmg:0,life:99}));
+}
+// ----- PeerJS cloud (free public WebRTC broker 0.peerjs.com — no server to host, works over the internet) -----
+function cloudHost(code){
+ stopServerConn(); transport="peer"; ac();
+ if(typeof Peer==="undefined"){ netEl.textContent="❌ PeerJS 未載入（要上網先用到雲端房）"; return; }
+ mode="host"; remoteJoined=new Set(); peerConns={};
+ peer=new Peer("ac4p-"+code,{host:"0.peerjs.com",port:443,secure:true,path:"peerjs",debug:0});
+ netEl.textContent="☁️ 連緊雲端…";
+ peer.on("open",()=>{ enterLobby(); netEl.textContent="☁️✅ 雲端房 "+code+" 開咗 — 叫朋友撳「☁️ 雲端入房」入呢個房號（你係 P1 Host）"; });
+ peer.on("connection",conn=>{
+   conn.on("open",()=>{
+     let slot=-1; for(let sl=1;sl<4;sl++)if(!peerConns[sl]){slot=sl;break;}
+     if(slot===-1){ try{conn.send({t:"full",room:code});}catch(e){} setTimeout(()=>conn.close(),300); return; }
+     peerConns[slot]=conn;
+     conn.send({t:"joined",slot,room:code,count:humanCount()+1});
+     handleNetMsg({t:"peer-joined",slot});
+     conn.on("data",d=>{ if(d&&d.t)handleNetMsg(d,slot); });
+     conn.on("close",()=>{ delete peerConns[slot]; handleNetMsg({t:"peer-left",slot}); });
+   });
+ });
+ peer.on("error",err=>{ netEl.textContent="❌ 雲端錯誤："+err.type+(err.type==="unavailable-id"?"（房號撞咗，換個再開）":""); });
+}
+function cloudJoin(code){
+ stopServerConn(); transport="peer"; ac();
+ if(typeof Peer==="undefined"){ netEl.textContent="❌ PeerJS 未載入（要上網先用到雲端房）"; return; }
+ mode="guest";
+ peer=new Peer({host:"0.peerjs.com",port:443,secure:true,path:"peerjs",debug:0});
+ netEl.textContent="☁️ 連緊雲端…";
+ peer.on("open",()=>{
+   guestConn=peer.connect("ac4p-"+code,{reliable:true});
+   guestConn.on("open",()=>{ netEl.textContent="☁️ 已連到房 "+code+"，等 Host 話你係 P幾…"; });
+   guestConn.on("data",d=>{ if(d&&d.t)handleNetMsg(d); });
+   guestConn.on("close",()=>{ state="menu"; netEl.textContent="🔌 Host 離開咗，雲端房已解散"; });
+ });
+ peer.on("error",err=>{ netEl.textContent="❌ 雲端錯誤："+err.type+(err.type==="peer-unavailable"?"（搵唔到呢間房 — 房號啱唔啱？Host開咗房未？）":""); });
+}
+function hostInputFor(p){
+ if(p.ai)return aiInput(p);
+ if(p.kind==="remote")return remoteInputs[p.i]||blankIn();
+ if(p.i===0)return readLocal(0);
+ if(p.i===1)return readLocal(1);
+ return blankIn();
+}
+let snapT=0;
+function broadcastSnap(){
+ const s={t:"snap",state,timer,winner,projs:projs.map(p=>({x:Math.round(p.x),y:Math.round(p.y)})),pl:players.map(p=>({ch:p.char,kd:p.kind,x:Math.round(p.x),y:Math.round(p.y),f:p.face,hp:Math.ceil(p.hp),mp:Math.round(p.mp),al:p.alive,at:p.atkT>0?1:0,bl:p.block>0?1:0,dg:p.dodge>0?1:0,st:p.stun,cb:p.combo}))};
+ netSend(s);
+}
+function applySnap(m){
+ state=m.state; timer=m.timer; winner=m.winner;
+ if(players.length!==m.pl.length){ players=m.pl.map((s2,i)=>{ const p=mkPlayer(s2.ch); p.i=s2.ch; p.char=s2.ch; p.kind=s2.kd||"remote"; p.ai=false; p.human=true; return p; }); }
+ m.pl.forEach((s2,i)=>{ const p=players[i]; if(!p)return; p.x=s2.x;p.y=s2.y;p.face=s2.f;p.hp=s2.hp;p.mp=s2.mp;p.alive=s2.al;p.atkT=s2.at?6:p.atkT;p.block=s2.bl?5:0;p.dodge=s2.dg?5:0;p.stun=s2.st;p.combo=s2.cb; });
+ projs=m.projs.map(o=>({x:o.x,y:o.y,vx:0,owner:0,dmg:0,life:99}));
+}
+let guestSendT=0;
+function startOffline(){ stopServerConn(); mode="offline"; transport="ws"; ac(); resetGame(buildParticipants()); }
+document.getElementById("btnLocal2").onclick=()=>startOffline();
+document.getElementById("btnHost").onclick=()=>{ const code=genCode(); document.getElementById("roomCode").value=code; connect(code,true); };
+document.getElementById("btnJoin").onclick=()=>{ const code=document.getElementById("roomCode").value.trim().toUpperCase(); if(!code){netEl.textContent="入房號先";return;} connect(code,false); };
+document.getElementById("btnWatch").onclick=()=>{ const code=document.getElementById("roomCode").value.trim().toUpperCase(); if(!code){netEl.textContent="入房號先";return;} isSpectator=true; connect(code,false,true); };
+document.getElementById("btnInvite").onclick=()=>{
+ const code=document.getElementById("roomCode").value.trim().toUpperCase();
+ if(!code){ netEl.textContent="開咗房／入咗房先有邀請連結（房號嗰格要有房號）"; return; }
+ if(!location.protocol.startsWith("http")){ netEl.textContent="⚠️ 而家係本地檔案開，條連結要嚟冇用 — 將遊戲放上 http 網址（例如部署後嘅公開網址）開房，先 copy 到真・邀請連結"; return; }
+ const link=location.origin+location.pathname+"?join="+code;
+ if(navigator.clipboard)navigator.clipboard.writeText(link);
+ netEl.textContent="🔗 邀請連結（已複製）："+link+" — 朋友撳入嚟會自動入呢間房，唔使打房號";
+};
+function parseInvite(){ try{ const q=new URLSearchParams(location.search); return { join:(q.get("join")||"").toUpperCase(), watch:(q.get("watch")||"").toUpperCase() }; }catch(e){ return {join:"",watch:""}; } }
+(function autoInvite(){ const inv=parseInvite(); if(inv.watch){ document.getElementById("roomCode").value=inv.watch; isSpectator=true; connect(inv.watch,false,true); }
+ else if(inv.join){ document.getElementById("roomCode").value=inv.join; connect(inv.join,false); } })();
+document.getElementById("btnCloudHost").onclick=()=>{ const code=genCode(); document.getElementById("roomCode").value=code; cloudHost(code); };
+document.getElementById("btnCloudJoin").onclick=()=>{ const code=document.getElementById("roomCode").value.trim().toUpperCase(); if(!code){netEl.textContent="入房號先";return;} cloudJoin(code); };
+document.getElementById("btnStart").onclick=()=>{ if(mode==="server"){ netSend({type:"start",aiFill:aiFillOn()}); } else if(mode==="host")startOnlineMatch(); };
+addEventListener("keydown",e=>{ if(e.code==="KeyR"&&state==="over"){ if(mode==="host")startOnlineMatch(); else if(mode==="server"&&mySlot===srvHostSeat)netSend({type:"start",aiFill:aiFillOn()}); } });
+// ---------- main loop ----------
+players=[]; // menu: no fake players shown — real people only
+detectDevice();
+function loop(){
+ requestAnimationFrame(loop);
+ if(mode==="guest"){
+   // send my input ~30/s, render host snapshots (no local sim — host is authoritative)
+   if(++guestSendT>=2){ guestSendT=0; netSend({t:"in",inp:readLocal(0)}); }
+   for(const p of players)if(p.atkT>0)p.atkT--;
+ } else if(mode==="server"){
+   const nowMs=performance.now();
+   if(!isSpectator&&state==="fight"&&nowMs-lastInputAt>=50){ lastInputAt=nowMs;
+     const inp=readLocal(0); mySeq++; pendingInputs.push({seq:mySeq,inp}); if(pendingInputs.length>120)pendingInputs.shift();
+     netSend({type:"input",seq:mySeq,inp});
+     const p=players.find(x=>x.i===mySlot); if(p&&p.alive){ for(let k=0;k<3;k++)stepOwn(p,inp); }
+   }
+   if(nowMs-lastPingAt>=2000){ lastPingAt=nowMs; netSend({type:"ping",t:Date.now()}); }
+   for(const p of players)if(p.atkT>0)p.atkT--;
+ } else if(state==="fight"||state==="over"){
+   stepGame(hostInputFor);
+   if(mode==="host"&&++snapT>=3){ snapT=0; broadcastSnap(); }
+ }
+ draw();
+}
+loop();
+</script>
+</body>
+</html>

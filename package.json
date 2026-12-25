@@ -1,0 +1,21 @@
+{
+  "name": "arena-clash",
+  "version": "1.0.0",
+  "description": "Arena Clash \u2014 4-player online brawler (HP-based, zero knockback), server-authoritative WebSocket rooms",
+  "type": "commonjs",
+  "main": "server-authoritative.js",
+  "scripts": {
+    "start": "node server-socketio.js",
+    "start:raw": "node server-authoritative.js",
+    "start:relay": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
+  }
+}
