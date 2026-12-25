@@ -40,6 +40,24 @@ function steer(c, seat, getTargetX, seqRef) { // drive player toward target x; r
     for (let k = 0; k < 3; k++) { A.s.emit('input', { seq: ++seq.n, inp: { h: 1 } }); await wait(120); A.s.emit('input', { seq: ++seq.n, inp: {} }); await wait(650); }
     const hpAfter = A.states[A.states.length - 1].players.find(p => p.seat === 1).hp;
     T('heavy attack lands (' + hpBefore + '->' + hpAfter + ', burst may amplify)', hpAfter <= hpBefore - 14);
+    // haste (3rd deterministic spawn)
+    const saw3 = await until(() => { const st = A.states[A.states.length - 1]; return st && st.items && st.items.length >= 1 && st.items[0].k === 'haste'; }, 16000);
+    T('haste item spawns', saw3);
+    const stop3 = steer(A, 0, st => st.items.length ? st.items[0].x + 13 - 17 : 270, seq);
+    const hasted = await until(() => { const st = A.states[A.states.length - 1]; const p0 = st && st.players.find(p => p.seat === 0); return p0 && p0.hs > 0; }, 8000);
+    stop3(); T('haste pickup sets hs>0 in state', hasted);
+    // bomb (4th spawn): park B next to A, then A picks the bomb -> B takes the blast
+    const saw4 = await until(() => { const st = A.states[A.states.length - 1]; return st && st.items && st.items.length >= 1 && st.items[0].k === 'bomb'; }, 16000);
+    T('bomb item spawns', saw4);
+    // park BOTH beside the bomb (B on the right of it), then A steps onto it
+    const stopB = steer(B, 1, st => (st.items.length ? st.items[0].x + 55 : 400), seq);
+    const stopA2 = steer(A, 0, st => (st.items.length ? st.items[0].x - 75 : 300), seq);
+    await until(() => { const st = A.states[A.states.length - 1]; if (!st.items.length) return false; const pa = st.players.find(p => p.seat === 0), pb = st.players.find(p => p.seat === 1); return Math.abs(pb.x - (st.items[0].x + 55)) < 26 && Math.abs(pa.x - (st.items[0].x - 75)) < 26; }, 10000);
+    stopB(); stopA2(); B.s.emit('input', { seq: ++seq.n, inp: {} }); A.s.emit('input', { seq: ++seq.n, inp: {} }); await wait(200);
+    const hpB0 = A.states[A.states.length - 1].players.find(p => p.seat === 1).hp;
+    const stop4 = steer(A, 0, st => st.items.length ? st.items[0].x + 13 - 17 : 270, seq);
+    const blasted = await until(() => { const st = A.states[A.states.length - 1]; const pb = st && st.players.find(p => p.seat === 1); return pb && pb.hp <= hpB0 - 10; }, 9000);
+    stop4(); T('bomb pickup blasts nearby B (' + hpB0 + '->' + (A.states[A.states.length - 1].players.find(p => p.seat === 1) || {}).hp + ')', blasted);
     A.s.disconnect(); B.s.disconnect();
   } catch (e) { T('threw: ' + e.message, false); }
   srv.kill();

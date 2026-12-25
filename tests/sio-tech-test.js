@@ -10,11 +10,12 @@ let pass = 0, fail = 0; const T = (n, c) => { console.log(c ? 'PASS' : 'FAIL', n
 let URL = '', srv = null, port = 18150;
 async function freshServer() { if (srv) { srv.kill(); await wait(300); } port++; URL = 'http://localhost:' + port;
   srv = spawn('node', ['server-socketio.js'], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' }); await wait(1100); }
-async function match(roomId, seq, charA) {
+async function match(roomId, seq, charA, charB) {
   await freshServer();
   const A = await conn(URL); A.s.emit('join', { roomId }); await until(() => A.ev.joined, 6000);
   const B = await conn(URL); B.s.emit('join', { roomId }); await until(() => B.ev.joined, 6000);
   if (charA !== undefined) { A.s.emit('char', { ch: charA }); await wait(300); }
+  if (charB !== undefined) { B.s.emit('char', { ch: charB }); await wait(300); }
   A.s.emit('start', {}); await until(() => A.ev.started && B.ev.started, 6000);
   const st = () => A.states[A.states.length - 1];
   const pA = () => st().players.find(p => p.seat === 0), pB = () => st().players.find(p => p.seat === 1);
@@ -24,14 +25,12 @@ async function match(roomId, seq, charA) {
       await until(() => Math.abs((pB().x + 17) - (pA().x + 17) - dist) < 9, 9000);
       clearInterval(iv); A.s.emit('input', { seq: ++seq.n, inp: {} }); await wait(200); },
     hold(inp) { const iv = setInterval(() => A.s.emit('input', { seq: ++seq.n, inp }), 50); A.s.emit('input', { seq: ++seq.n, inp }); return () => { clearInterval(iv); A.s.emit('input', { seq: ++seq.n, inp: {} }); }; },
-    async holdPress(base, key, ms) { // merged stream: base held the whole time, key added on top (how a real client sends it)
-      const iv = setInterval(() => A.s.emit('input', { seq: ++seq.n, inp: base }), 50);
-      A.s.emit('input', { seq: ++seq.n, inp: base }); await wait(120);
-      const merged = { ...base, [key]: 1 };
-      const iv2 = setInterval(() => A.s.emit('input', { seq: ++seq.n, inp: merged }), 50);
-      A.s.emit('input', { seq: ++seq.n, inp: merged }); await wait(ms || 220);
-      clearInterval(iv2); await wait(150); clearInterval(iv);
-      A.s.emit('input', { seq: ++seq.n, inp: {} }); await wait(80); },
+    async holdPress(base, key) { // merged stream: base held throughout, key pulsed on top (a player mashing) so one edge lands after any recovery
+      let cur = base;
+      const iv = setInterval(() => A.s.emit('input', { seq: ++seq.n, inp: cur }), 50);
+      A.s.emit('input', { seq: ++seq.n, inp: base }); await wait(150);
+      for (let k = 0; k < 3; k++) { cur = { ...base, [key]: 1 }; await wait(170); cur = base; await wait(170); }
+      clearInterval(iv); A.s.emit('input', { seq: ++seq.n, inp: {} }); await wait(80); },
     async tap(inp, ms) { const stop = H.hold(inp); await wait(ms || 220); stop(); await wait(80); },
     async buildMp(target) { const t0 = Date.now();
       while (Date.now() - t0 < 22000) { if (H.mpA() >= target) return true; await H.tap({ a: 1 }, 220); await wait(240); } return H.mpA() >= target; },
@@ -43,16 +42,16 @@ async function match(roomId, seq, charA) {
   try {
     // 1) ->+K signature: hold forward, press special -> knight wave (14), no motion needed
     let H = await match('T1', seq);
-    await H.park(52); await H.buildMp(30); await H.park(230);
+    await H.park(52); await H.buildMp(34); await H.park(230);
     let hb = H.hpB();
-    await H.holdPress({ r: 1 }, 's', 220);
+    await H.holdPress({ r: 1 }, 's');
     T('->+K signature wave hits for 14 (' + hb + '->' + H.hpB() + ')', await until(() => H.hpB() <= hb - 14, 4000));
     H.done();
     // 2) down+K super at 60 MP -> wave 27
     H = await match('T2', seq);
-    await H.park(55); await H.buildMp(60); await H.park(240);
+    await H.park(55); await H.buildMp(100); await H.park(240);
     hb = H.hpB();
-    await H.holdPress({ d: 1 }, 's', 220);
+    await H.holdPress({ d: 1 }, 's');
     T('down+K SUPER wave hits for 27 (' + hb + '->' + H.hpB() + ')', await until(() => H.hpB() <= hb - 27 || H.hpB() === 0, 4000));
     H.done();
     // 3) tech2 knight spin: hits at close range for 10, costs 20
@@ -63,7 +62,7 @@ async function match(roomId, seq, charA) {
     H.done();
     // 4) one-press g signature from range
     H = await match('T4', seq);
-    await H.park(52); await H.buildMp(30); await H.park(230);
+    await H.park(52); await H.buildMp(34); await H.park(230);
     hb = H.hpB(); await H.tap({ g: 1 }, 220);
     T('one-press G signature wave hits for 14 (' + hb + '->' + H.hpB() + ')', await until(() => H.hpB() <= hb - 14, 4000));
     H.done();
@@ -76,6 +75,14 @@ async function match(roomId, seq, charA) {
     await H.tap({ t: 1 }, 220); await wait(300);
     const dx = H.pA().x - x0;
     T('mage blink teleports forward (dx=' + dx + ')', dx >= 150);
+    H.done();
+    // 6) jump height: apex must clear 135px so every platform step is reachable
+    H = await match('T6', seq);
+    const y0 = H.pA().y; let minY = y0;
+    const stopJ = H.hold({ j: 1 }); const tJ = Date.now();
+    while (Date.now() - tJ < 1100) { minY = Math.min(minY, H.pA().y); await wait(50); }
+    stopJ();
+    T('jump apex clears the platform steps (rose ' + (y0 - minY) + 'px)', y0 - minY >= 135);
     H.done();
   } catch (e) { T('threw: ' + e.message, false); }
   if (srv) srv.kill();

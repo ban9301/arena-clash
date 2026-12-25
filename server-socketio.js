@@ -19,13 +19,13 @@ const CHARS = [
 ];
 const PLATS = [ {x:0,y:FLOOR,w:W,h:70}, {x:260,y:350,w:300,h:16}, {x:760,y:270,w:280,h:16}, {x:1240,y:350,w:300,h:16}, {x:560,y:150,w:220,h:16}, {x:1020,y:150,w:220,h:16} ];
 const SPAWN = [200, 650, 1150, 1600];
-const blankIn = () => ({ l:0, r:0, j:0, a:0, s:0, b:0, h:0, d:0, t:0, g:0 });
+const blankIn = () => ({ l:0, r:0, j:0, a:0, s:0, b:0, h:0, d:0, t:0, g:0, v:0 });
 
 function mkPlayer(seat, kind, char) {
   const ci = (char === undefined ? seat : char), c = CHARS[ci];
   return { i: seat, char: ci, kind, x: SPAWN[seat], y: FLOOR - 46, w: 34, h: 46, vx: 0, vy: 0,
     face: seat < 2 ? 1 : -1, hp: c.hp, maxhp: c.hp, mp: 0, alive: true, onGround: false, jumps: c.jumps,
-    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, prevIn: blankIn() };
+    stun: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, block: 0, dodge: 0, hitFlash: 0, buffAtk: 0, shield: 0, hist: [], cancelWin: 0, techCd: 0, haste: 0, atkBox: null, stunGrace: 0, dodgeDir: 1, prevIn: blankIn() };
 }
 function clampX(p) { p.x = Math.max(0, Math.min(W - p.w, p.x)); }
 function createGame(participants) {
@@ -39,7 +39,7 @@ function hurt(g, att, def, dmg, opts) {
   if (att && att.combo >= 3) d = Math.round(d * 1.15); // combo bonus: 3+ chain hits hurt more (Street-Fighter feel)
   if (def.block > 0 && !opts.unblock) { d = Math.round(d * 0.2); def.mp = Math.min(100, def.mp + 4); }
   if (CHARS[def.char].armor) d = Math.round(d * (1 - CHARS[def.char].armor));
-  def.hp -= d; def.hitFlash = 6; if (!opts.noStun) def.stun = Math.max(def.stun, opts.stun || 10);
+  def.hp -= d; def.hitFlash = 6; if (!opts.noStun && (def.stunGrace <= 0 || opts.unblock)) def.stun = Math.max(def.stun, opts.stun || 10);
   // *** NO KNOCKBACK — hits never move the victim (the game's core rule) ***
   att.mp = Math.min(100, att.mp + (opts.mpGain || 8)); att.combo++; att.comboT = 50; att.cancelWin = 40; // cancel window: a connected hit can chain straight into the next move
   g.hitstop = Math.max(g.hitstop, opts.hitstop || 4);
@@ -48,16 +48,27 @@ function hurt(g, att, def, dmg, opts) {
 function melee(g, p) {
   const c = CHARS[p.char];
   for (const q of g.players) { if (q === p || !q.alive) continue;
-    const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range);
-    const inY = Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56;
+    const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range + 10) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range - 10);
+    const inY = Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 62;
     if (inX && inY) hurt(g, p, q, c.dmg);
+  }
+}
+function stepBox(g, p) { // an attack's hitbox lives for a few ticks (active frames) — moving opponents walk into it, like a real fighter
+  const b = p.atkBox; if (!b) return; b.t--;
+  if (b.t < 0) { p.atkBox = null; return; }
+  const c = CHARS[p.char];
+  for (const q of g.players) { if (q === p || !q.alive || b.hit.has(q.i)) continue;
+    const inX = b.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range + 16) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range - 16);
+    const dyC = (q.y + q.h / 2) - (p.y + p.h / 2);
+    const inY = b.yMode === 1 ? (dyC < 40 && dyC > -115) : Math.abs(dyC) < 62;
+    if (inX && inY) { b.hit.add(q.i); hurt(g, p, q, b.dmg, { stun: b.stun, hitstop: b.hs, unblock: b.unb }); }
   }
 }
 function faceNearest(g, p) { let best = null, bd = 1e9; for (const q of g.players) if (q !== p && q.alive) { const d = Math.abs(q.x - p.x); if (d < bd) { bd = d; best = q; } } if (best) p.face = best.x > p.x ? 1 : -1; }
 function special(g, p) {
   const c = CHARS[p.char], ult = p.mp >= 100;
-  if (p.mp < 30) return; faceNearest(g, p); p.mp -= ult ? 100 : 30; const D = ult ? 2 : 1;
-  if (p.char === 0) { p.vy = -11; melee(g, p); for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 70 && q.y < p.y + 40) hurt(g, p, q, Math.round(10 * D), { stun: 16 }); }
+  if (p.mp < 17) return; faceNearest(g, p); p.mp -= ult ? 100 : 17; const D = ult ? 2 : 1;
+  if (p.char === 0) { p.vy = -11; melee(g, p); for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 88 && q.y < p.y + 54) hurt(g, p, q, Math.round(10 * D), { stun: 16 }); }
   else if (p.char === 1) { const from = p.x; p.x += p.face * (ult ? 300 : 190); clampX(p); for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x > from && q.x < p.x) || (p.face < 0 && q.x < from && q.x > p.x)) && Math.abs(q.y - p.y) < 50) hurt(g, p, q, Math.round(11 * D), { stun: 14 }); }
   else if (p.char === 2) { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < (ult ? 170 : 120)) hurt(g, p, q, Math.round(12 * D), { stun: 15 }); }
   else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < (ult ? 260 : 170) && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(13 * D), { stun: 18 }); }
@@ -94,8 +105,8 @@ function motionDD(p) { let prev = 0, n = 0; for (const fr of p.hist) { if (fr.d 
 function signature(g, p, D, cost) { // 招牌必殺 (down,fwd,special): stronger, character-specific
   faceNearest(g, p); p.mp -= cost;
   if (p.char === 0) { g.projs.push({ x: p.x + p.w / 2 + p.face * 24, y: p.y + 16, vx: p.face * 10, owner: p.i, dmg: Math.round(14 * D), life: 70, heavy: 1 }); }
-  else if (p.char === 1) { const from = p.x; p.x += p.face * (sup ? 380 : 300); clampX(p); for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x > from && q.x < p.x) || (p.face < 0 && q.x < from && q.x > p.x)) && Math.abs(q.y - p.y) < 50) hurt(g, p, q, Math.round(16 * D), { stun: 16 }); }
-  else if (p.char === 2) { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < (sup ? 200 : 150)) hurt(g, p, q, Math.round(14 * D), { stun: 15 }); g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: 10, life: 60 }); }
+  else if (p.char === 1) { const from = p.x; p.x += p.face * (D > 1.2 ? 380 : 300); clampX(p); for (const q of g.players) if (q !== p && q.alive && ((p.face > 0 && q.x > from && q.x < p.x) || (p.face < 0 && q.x < from && q.x > p.x)) && Math.abs(q.y - p.y) < 50) hurt(g, p, q, Math.round(16 * D), { stun: 16 }); }
+  else if (p.char === 2) { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < (D > 1.2 ? 200 : 150)) hurt(g, p, q, Math.round(14 * D), { stun: 15 }); g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: 10, life: 60 }); }
   else { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < (D > 1 ? 260 : 200) && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(14 * D), { stun: 18 }); }
   p.atkT = 10; return true;
 }
@@ -107,14 +118,15 @@ function signature2(g, p, D, cost) { // 逆波動必殺 (down,back,special): the
     hurt(g, p, best, Math.round(14 * D), { stun: 16 }); return true;
   }
   faceNearest(g, p); p.mp -= cost; p.atkT = 10;
-  if (p.char === 0) { p.vy = -11; for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 98 && q.y < p.y + 58) hurt(g, p, q, Math.round(16 * D), { stun: 20 }); } // knight rising slash (anti-air)
-  else if (p.char === 2) { p.dodge = 10; for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 135) hurt(g, p, q, Math.round(12 * D), { stun: 24 }); } // mage frost ring + slip away
-  else { p.shield = 1; for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 165 && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(12 * D), { stun: 16 }); } // brute armour slam + shield
+  if (p.char === 0) { p.vy = -11; for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 112 && q.y < p.y + 62) hurt(g, p, q, Math.round(16 * D), { stun: 20 }); } // knight rising slash (anti-air)
+  else if (p.char === 2) { p.dodge = 10; for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 150) hurt(g, p, q, Math.round(12 * D), { stun: 24 }); } // mage frost ring + slip away
+  else { p.shield = 1; for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 185 && Math.abs(q.y - p.y) < 70) hurt(g, p, q, Math.round(12 * D), { stun: 16 }); } // brute armour slam + shield
   return true;
 }
+function tierOf(mp) { if (mp >= 100) return { D: 1.9, cost: 100 }; if (mp >= 67) return { D: 1.4, cost: 67 }; if (mp >= 34) return { D: 1.0, cost: 34 }; return null; }
 function tech2(g, p) { // 招式2: ONE press, no motion, no combo — every character gets a different move
   if (p.techCd > 0) return;
-  const cost = p.char === 2 ? 15 : 20;
+  const cost = p.char === 2 ? 12 : 17;
   if (p.mp < cost) return;
   p.mp -= cost; p.techCd = 45; p.atkT = 8; faceNearest(g, p);
   if (p.char === 0) { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 82 && Math.abs(q.y - p.y) < 56) hurt(g, p, q, 10, { stun: 14 }); } // knight spin slash: hits BOTH sides
@@ -134,14 +146,16 @@ function stepGame(g, inputFor) {
     const inp = inputFor(p), c = CHARS[p.char];
     if (p.alive && p.onGround && p.stun <= 0) faceNearest(g, p); // fighters always face their opponent; forward/back are opponent-relative
     p.hist.push({ d: inp.d ? 1 : 0, f: ((inp.r && p.face > 0) || (inp.l && p.face < 0)) ? 1 : 0, bk: ((inp.l && p.face > 0) || (inp.r && p.face < 0)) ? 1 : 0 }); if (p.hist.length > 48) p.hist.shift();
-    if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) p.stun--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--; if (p.techCd > 0) p.techCd--;
+    if (p.atkCd > 0) p.atkCd--; if (p.stun > 0) { p.stun--; if (!p.stun) p.stunGrace = 25; } if (p.stunGrace > 0) p.stunGrace--; if (p.dodge > 0) p.dodge--; if (p.hitFlash > 0) p.hitFlash--; if (p.buffAtk > 0) p.buffAtk--; if (p.comboT > 0) { p.comboT--; if (!p.comboT) p.combo = 0; } if (p.cancelWin > 0) p.cancelWin--; if (p.techCd > 0) p.techCd--; if (p.haste > 0) p.haste--;
     p.block = (inp.b && p.onGround && p.stun <= 0) ? 6 : Math.max(0, p.block - 1);
     if (p.stun <= 0) {
-      const sp = c.speed * (p.block > 0 ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1); // burst: +20% speed too
+      const sp = c.speed * (p.block > 0 ? 0.35 : 1) * (p.buffAtk > 0 ? 1.2 : 1) * (p.haste > 0 ? 1.3 : 1); // burst/haste speed
       if (inp.d && p.onGround) { p.vx = 0; } // crouch: rooted, sets up sweep / 波動 motion
       else if (inp.l) { p.vx = -sp; p.face = -1; } else if (inp.r) { p.vx = sp; p.face = 1; } else p.vx *= 0.6;
-      if (edge(p, inp, "j") && p.jumps > 0) { p.vy = -12.5; p.jumps--; }
+      if (p.dodge > 0 && p.onGround) p.vx = (p.dodgeDir || p.face) * 7.5; // dodge roll speed
+      if (edge(p, inp, "j") && p.jumps > 0) { p.vy = -15.5; p.jumps--; } // higher jump: every platform is reachable from the one below
       if (edge(p, inp, "b") && !p.onGround) p.dodge = 12;
+      if (edge(p, inp, "v") && p.dodge <= 0) { p.dodge = 13; p.dodgeDir = inp.r ? 1 : inp.l ? -1 : p.face; p.atkCd = Math.max(p.atkCd, 5); } // 閃避 dodge roll: i-frames + a quick dash
       let threw = false;
       if (edge(p, inp, "a") && inp.h && p.atkCd <= 0) { // 抓投: attack+heavy together = throw attempt (hit or whiff, it is the only move that tick)
         const tgt = g.players.find(q => q !== p && q.alive && Math.abs((q.x + q.w / 2) - (p.x + p.w / 2)) < 64 && Math.abs(q.y - p.y) < 50);
@@ -154,45 +168,43 @@ function stepGame(g, inputFor) {
         if (p.block > 0 && p.mp >= 15) { // 防禦反擊 guard counter: strike back out of block, costs 15 MP
           p.mp -= 15; p.atkCd = 26; p.atkT = 8;
           if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: Math.round(c.dmg * 1.3), life: 60 });
-          else for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); if (inX && Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56) hurt(g, p, q, Math.round(c.dmg * 1.3), { stun: 16, hitstop: 6 }); }
+          else p.atkBox = { t: 6, dmg: Math.round(c.dmg * 1.3), stun: 16, hs: 6, unb: false, yMode: 0, face: p.face, hit: new Set() };
         }
         else if (fwdHeld) { // 特殊技 fwd+attack: dash strike
           p.x += p.face * 55; clampX(p); p.atkCd = 24; p.atkT = 8;
           if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 11, owner: p.i, dmg: c.dmg + 2, life: 60 });
-          else for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); if (inX && Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56) hurt(g, p, q, c.dmg + 2, { stun: 13 }); }
+          else p.atkBox = { t: 6, dmg: c.dmg + 2, stun: 13, hs: 4, unb: false, yMode: 0, face: p.face, hit: new Set() };
         }
         else if (backHeld) { // 特殊技 back+attack: anti-air slash (hits high)
           p.atkCd = 24; p.atkT = 8;
           if (p.char === 2) { for (const q of g.players) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.y - p.y) < 100) hurt(g, p, q, c.dmg + 2, { stun: 16 }); }
-          else for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); const dyC = (q.y + q.h / 2) - (p.y + p.h / 2); if (inX && dyC < 34 && dyC > -100) hurt(g, p, q, c.dmg + 2, { stun: 16 }); }
+          else p.atkBox = { t: 6, dmg: c.dmg + 2, stun: 16, hs: 4, unb: false, yMode: 1, face: p.face, hit: new Set() };
         }
         else if (inp.d) { // 掃腿 sweep: low, unblockable, trips
           p.atkCd = 24; p.atkT = 8;
           if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 34, vx: p.face * 8, owner: p.i, dmg: 6, life: 50, heavy: 1 });
-          else for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); const inY = Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56; if (inX && inY) hurt(g, p, q, 6, { unblock: true, stun: 18, hitstop: 5 }); }
+          else p.atkBox = { t: 6, dmg: 6, stun: 18, hs: 5, unb: true, yMode: 0, face: p.face, hit: new Set() };
         } else {
-          p.atkCd = p.char === 1 ? 14 : 20; p.atkT = 8;
+          p.atkCd = p.char === 1 ? 14 : 20; p.atkT = 8; p.mp = Math.min(100, p.mp + 2);
           if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 9, owner: p.i, dmg: c.dmg, life: 60 });
-          else melee(g, p);
+          else p.atkBox = { t: 6, dmg: c.dmg, stun: 10, hs: 4, unb: false, yMode: 0, face: p.face, hit: new Set() };
         }
       }
       if (!threw && edge(p, inp, "h") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; // heavy (kick)
         p.atkCd = 32; p.atkT = 10;
         if (p.char === 2) g.projs.push({ x: p.x + p.w / 2 + p.face * 22, y: p.y + 18, vx: p.face * 8, owner: p.i, dmg: Math.round(c.dmg * 1.8), life: 60, heavy: 1 });
-        else { const hd = Math.round(c.dmg * 1.8); for (const q of g.players) { if (q === p || !q.alive) continue; const inX = p.face > 0 ? (q.x + q.w > p.x + p.w - 6 && q.x < p.x + p.w + c.range) : (q.x < p.x + 6 && q.x + q.w > p.x - c.range); const inY = Math.abs((q.y + q.h / 2) - (p.y + p.h / 2)) < 56; if (inX && inY) hurt(g, p, q, hd, { stun: 16, hitstop: 6 }); } }
+        else { p.mp = Math.min(100, p.mp + 2); p.atkBox = { t: 7, dmg: Math.round(c.dmg * 1.8), stun: 16, hs: 6, unb: false, yMode: 0, face: p.face, hit: new Set() }; }
       }
       if (edge(p, inp, "t")) tech2(g, p); // one-press move 2 — always available, no combo needed
-      if (edge(p, inp, "g")) { // one-press signature: no motion input (full MP = super version)
-        if (p.mp >= 100) signature(g, p, 1.6, 100); else if (p.mp >= 30) signature(g, p, 1, 30);
-      }
+      if (edge(p, inp, "g")) { const t = tierOf(p.mp); if (t) signature(g, p, t.D, t.cost); } // one-press signature at whatever tier the gauge holds
       if (edge(p, inp, "s") && (p.atkCd <= 0 || p.cancelWin > 0)) { if (p.atkCd > 0) p.cancelWin = 0; let done = false;
         const fwdH = (inp.r && p.face > 0) || (inp.l && p.face < 0), bkH = (inp.l && p.face > 0) || (inp.r && p.face < 0);
-        if (inp.d && p.mp >= 60) done = signature(g, p, 1.9, 60); // ↓+K: super — just two keys
-        else if (fwdH && p.mp >= 30) { const sup = p.mp >= 100; done = signature(g, p, sup ? 1.6 : 1, sup ? 100 : 30); } // →+K: signature (super at full MP) — two keys
-        else if (bkH && p.mp >= 30) { const sup = p.mp >= 100; done = signature2(g, p, sup ? 1.6 : 1, sup ? 100 : 30); } // ←+K: reverse signature — two keys
-        else if (motionDD(p) && p.mp >= 60) done = signature(g, p, 1.9, 60); // legacy motion inputs still work for players who like them
-        else if (motionSig(p, 1) && p.mp >= 30) { const sup = p.mp >= 100; done = signature(g, p, sup ? 1.6 : 1, sup ? 100 : 30); }
-        else if (motionSig(p, -1) && p.mp >= 30) { const sup = p.mp >= 100; done = signature2(g, p, sup ? 1.6 : 1, sup ? 100 : 30); }
+        const tS = tierOf(p.mp);
+        if (tS && (inp.d || fwdH)) done = signature(g, p, tS.D, tS.cost); // ↓+K or →+K: signature at the gauge's tier (1/3, 2/3 or full)
+        else if (tS && bkH) done = signature2(g, p, tS.D, tS.cost); // ←+K: reverse signature
+        else if (tS && motionDD(p)) done = signature(g, p, tS.D, tS.cost); // legacy motions still work
+        else if (tS && motionSig(p, 1)) done = signature(g, p, tS.D, tS.cost);
+        else if (tS && motionSig(p, -1)) done = signature2(g, p, tS.D, tS.cost);
         if (!done) special(g, p);
       }
     } else p.vx *= 0.5;
@@ -203,8 +215,10 @@ function stepGame(g, inputFor) {
     for (const pl of PLATS) if (p.vy >= 0 && p.x + p.w > pl.x + 4 && p.x < pl.x + pl.w - 4) { const feet = p.y + p.h; if (feet >= pl.y && feet - p.vy <= pl.y + 14) { p.y = pl.y - p.h; p.vy = 0; p.onGround = true; p.jumps = c.jumps; } }
     if (p.y > FLOOR + 200) p.y = FLOOR - p.h;
   }
-  for (const pr of g.projs) { pr.x += pr.vx; pr.life--;
-    for (const q of g.players) if (q.alive && q.i !== pr.owner && Math.abs(q.x + q.w / 2 - pr.x) < 24 && Math.abs(q.y + q.h / 2 - pr.y) < 30) { hurt(g, g.players.find(x => x.i === pr.owner), q, pr.dmg); pr.life = 0; }
+  for (const p of g.players) if (p.atkBox) stepBox(g, p);
+  for (const pr of g.projs) { pr.life--;
+    for (let ss = 0; ss < 2 && pr.life > 0; ss++) { pr.x += pr.vx / 2; // sub-stepped: fast projectiles cannot tunnel through a player between ticks
+    for (const q of g.players) if (q.alive && q.i !== pr.owner && Math.abs(q.x + q.w / 2 - pr.x) < 30 && Math.abs(q.y + q.h / 2 - pr.y) < 36) { hurt(g, g.players.find(x => x.i === pr.owner), q, pr.dmg); pr.life = 0; } }
     if (pr.x < 0 || pr.x > W) pr.life = 0;
   }
   g.projs = g.projs.filter(p => p.life > 0);
@@ -212,8 +226,8 @@ function stepGame(g, inputFor) {
   if (!g.over) {
     if (g.itemT > 0) g.itemT--;
     if (g.itemT <= 0 && g.items.length < 2) {
-      if (TEST_ITEMS) { g.items.push({ x: SPAWN[0] + 70, y: FLOOR - 26, k: g.itemsSpawned ? "atk" : "heal" }); }
-      else { const pl = PLATS[Math.floor(Math.random() * PLATS.length)]; const kinds = ["heal", "chi", "atk", "shield"];
+      if (TEST_ITEMS) { g.items.push({ x: SPAWN[0] + 70, y: FLOOR - 26, k: ["heal", "atk", "haste", "bomb"][(g.itemsSpawned || 0) % 4] }); }
+      else { const pl = PLATS[1 + Math.floor(Math.random() * (PLATS.length - 1))]; const kinds = ["heal", "chi", "atk", "shield", "haste", "bomb"];
         g.items.push({ x: Math.round(pl.x + 20 + Math.random() * Math.max(10, pl.w - 66)), y: pl.y - 26, k: kinds[Math.floor(Math.random() * kinds.length)] }); }
       g.itemsSpawned = (g.itemsSpawned || 0) + 1; g.itemT = 600;
     }
@@ -224,6 +238,8 @@ function stepGame(g, inputFor) {
           else if (it.k === "chi") p.mp = Math.min(100, p.mp + 50);
           else if (it.k === "atk") p.buffAtk = 900; // burst 15 s
           else if (it.k === "shield") p.shield = 1;
+          else if (it.k === "haste") p.haste = 600; // 10 s of +30% speed
+          else if (it.k === "bomb") { for (const q of g.players) if (q !== p && q.alive && Math.abs(q.x - p.x) < 150 && Math.abs(q.y - p.y) < 80) hurt(g, p, q, 12, { stun: 10 }); } // pickup = instant blast on everyone near
           g.items.splice(ii, 1);
         } }
     }
@@ -233,7 +249,7 @@ function stepGame(g, inputFor) {
 
 function validInput(raw) { // anti-cheat: only the six known fields, each coerced to 0/1 — position/HP from clients are ignored entirely
   const o = blankIn(); if (!raw || typeof raw !== "object") return o;
-  for (const k of ["l", "r", "j", "a", "s", "b", "h", "d", "t", "g"]) o[k] = raw[k] ? 1 : 0; return o;
+  for (const k of ["l", "r", "j", "a", "s", "b", "h", "d", "t", "g", "v"]) o[k] = raw[k] ? 1 : 0; return o;
 }
 
 // ================= rooms (same state machine as the raw-ws server) =================
@@ -255,7 +271,7 @@ function statePayload(room) {
   return { type: "state", roomPhase: room.phase, timer: g ? g.timer : 0, winner: g ? g.winner : -1, over: room.phase === "over",
     projs: g ? g.projs.map(o => ({ x: Math.round(o.x), y: Math.round(o.y), o: o.owner, hv: o.heavy ? 1 : 0 })) : [],
     items: g ? g.items : [], rd: g ? g.round : 1, wins: g ? g.wins : {}, koT: g ? g.roundEndT : 0, koW: g ? g.roundWinner : -1, koR: g ? g.roundReason : "",
-    players: g ? g.players.map(p => ({ seat: p.i, ch: p.char, kd: p.kind, x: Math.round(p.x), y: Math.round(p.y), f: p.face, hp: Math.ceil(p.hp), maxhp: p.maxhp, mp: Math.floor(p.mp), al: p.alive, at: p.atkT > 0 ? 1 : 0, bl: p.block > 0 ? 1 : 0, dg: p.dodge > 0 ? 1 : 0, cb: p.combo, sh: p.shield ? 1 : 0, ba: Math.ceil((p.buffAtk || 0) / 60), sq: p.lastSeq || 0 })) : [] };
+    players: g ? g.players.map(p => ({ seat: p.i, ch: p.char, kd: p.kind, x: Math.round(p.x), y: Math.round(p.y), f: p.face, hp: Math.ceil(p.hp), maxhp: p.maxhp, mp: Math.floor(p.mp), al: p.alive, at: p.atkT > 0 ? 1 : 0, bl: p.block > 0 ? 1 : 0, dg: p.dodge > 0 ? 1 : 0, cb: p.combo, sh: p.shield ? 1 : 0, ba: Math.ceil((p.buffAtk || 0) / 60), hs: Math.ceil((p.haste || 0) / 60), og: p.onGround ? 1 : 0, st: p.stun, sq: p.lastSeq || 0 })) : [] };
 }
 function startMatch(room, aiFill) {
   const seats = [...room.players.values()].sort((x, y) => x.seat - y.seat);

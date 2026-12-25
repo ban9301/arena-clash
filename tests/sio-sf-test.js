@@ -9,9 +9,10 @@ function conn(URL) { return new Promise((res, rej) => { const s = io(URL, { tran
 let pass = 0, fail = 0; const T = (n, c) => { console.log(c ? 'PASS' : 'FAIL', n); c ? pass++ : fail++; };
 const URL = 'http://localhost:18124';
 
-async function freshMatch(roomId, seq) {
+async function freshMatch(roomId, seq, charB) {
   const A = await conn(URL); A.s.emit('join', { roomId }); await until(() => A.ev.joined, 6000);
   const B = await conn(URL); B.s.emit('join', { roomId }); await until(() => B.ev.joined, 6000);
+  if (charB !== undefined) { B.s.emit('char', { ch: charB }); await wait(300); }
   A.s.emit('start', {}); await until(() => A.ev.started && B.ev.started, 6000);
   const st = () => A.states[A.states.length - 1];
   const pA = () => st().players.find(p => p.seat === 0), pB = () => st().players.find(p => p.seat === 1);
@@ -50,7 +51,7 @@ async function freshMatch(roomId, seq) {
     clearInterval(blockIv); H.done();
     // P2: signature wave
     H = await freshMatch('SFB', seq);
-    await H.park(52); await H.buildMp(30); await H.park(230);
+    await H.park(52); await H.buildMp(34); await H.park(230);
     hb = H.hpB(); await H.motion([{ d: 1 }, { r: 1 }], 's');
     T('signature wave hits for 14 (' + hb + '->' + H.hpB() + ')', await until(() => H.hpB() <= hb - 14, 4000));
     H.done();
@@ -70,18 +71,18 @@ async function freshMatch(roomId, seq) {
     H.done();
     // P4: rising slash (down,back,special)
     H = await freshMatch('SFD', seq);
-    await H.park(48); await H.buildMp(30);
+    await H.park(48); await H.buildMp(34);
     hb = H.hpB(); await H.motion([{ d: 1 }, { l: 1 }], 's');
     if (!(await until(() => H.hpB() <= hb - 16, 2500))) { await H.park(48); await H.motion([{ d: 1 }, { l: 1 }], 's'); }
     T('down,back,special rising slash hits for 16 (' + hb + '->' + H.hpB() + ')', await until(() => H.hpB() <= hb - 16, 3000));
     H.done();
     // P5: super (down,down,special)
-    H = await freshMatch('SFE', seq);
-    await H.park(55); await H.buildMp(60); await H.park(240);
+    H = await freshMatch('SFE', seq, 3); // brute target survives building a full gauge
+    await H.park(55); await H.buildMp(100); await H.park(240);
     hb = H.hpB();
     for (let att = 0; att < 3; att++) { await H.tap({ d: 1 }, 150); await H.tap({}, 200); await H.tap({ d: 1 }, 150); await H.tap({ s: 1 }, 220);
-      if (await until(() => H.hpB() <= hb - 27 || H.hpB() === 0, 1500)) break; if (H.mpA() < 60) break; await H.park(240); }
-    T('down,down,special SUPER wave hits for 27 (' + hb + '->' + H.hpB() + ')', H.hpB() <= hb - 27 || H.hpB() === 0);
+      if (await until(() => H.hpB() <= hb - 19 || H.hpB() === 0, 1500)) break; if (H.mpA() < 34) break; await H.park(240); }
+    T('down,down,special SUPER wave hits for 27 raw / 19 after brute armor (' + hb + '->' + H.hpB() + ')', H.hpB() <= hb - 19 || H.hpB() === 0);
     H.done();
     // P6: cancel system — hit chains instantly into attack and into signature
     H = await freshMatch('SFF', seq);
@@ -91,14 +92,14 @@ async function freshMatch(roomId, seq) {
     await until(() => H.hpB() <= hb - 8, 2000); // first hit lands, cancel window opens
     await H.tap({ a: 1 }, 220);
     T('cancel chain: 2nd attack lands inside recovery (' + hb + '->' + H.hpB() + ')', await until(() => H.hpB() <= hb - 16, 600));
-    await H.buildMp(30); await H.park(52);
+    await H.buildMp(34); await H.park(52);
     // land one hit, then instantly motion into signature — only fires if cancel works
     H.A.s.emit('input', { seq: ++seq.n, inp: { a: 1 } }); await wait(120); H.A.s.emit('input', { seq: ++seq.n, inp: {} });
     hb = H.hpB(); await until(() => H.hpB() <= hb - 8, 2000);
     await H.park(230); // NOTE: stepping back spends the window; instead stay close: wave from 230 needs distance — re-park first then use heavy-cancel path below
     H.done();
     H = await freshMatch('SFG', seq);
-    await H.park(52); await H.buildMp(30); await H.park(150);
+    await H.park(52); await H.buildMp(34); await H.park(150);
     H.A.s.emit('input', { seq: ++seq.n, inp: { r: 1, a: 1 } }); await wait(120); H.A.s.emit('input', { seq: ++seq.n, inp: {} }); // dash strike in (may hit at 150-55=95... use projectile check instead)
     H.done();
     H = await freshMatch('SFH', seq);

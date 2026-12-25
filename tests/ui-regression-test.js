@@ -6,7 +6,7 @@ const html=fs.readFileSync(__dirname+'/../index.html','utf8');
 const js=html.match(/<script>([\s\S]*)<\/script>/)[1];
 
 function makeEl(id){ return { id, value:'', textContent:'', style:{}, classList:{ _s:new Set(), add(c){this._s.add(c)}, remove(c){this._s.delete(c)}, toggle(c,f){ if(f===undefined)f=!this._s.has(c); f?this._s.add(c):this._s.delete(c); }, contains(c){return this._s.has(c)} }, dataset:{}, onclick:null, checked:false, getContext:()=>ctx2d, width:960, height:540 }; }
-const ctx2d={ fillRect(){}, fillText(){}, beginPath(){}, arc(){}, fill(){}, stroke(){}, moveTo(){}, lineTo(){}, save(){}, restore(){}, translate(){}, clearRect(){}, set fillStyle(v){}, set strokeStyle(v){}, set font(v){}, set textAlign(v){}, set globalAlpha(v){}, set lineWidth(v){} };
+const ctx2d={ fillRect(){}, fillText(){}, beginPath(){}, arc(){}, fill(){}, stroke(){}, moveTo(){}, lineTo(){}, save(){}, restore(){}, translate(){}, clearRect(){}, drawImage(){}, ellipse(){}, scale(){}, createLinearGradient:()=>({addColorStop(){}}), createRadialGradient:()=>({addColorStop(){}}), set fillStyle(v){}, set strokeStyle(v){}, set font(v){}, set textAlign(v){}, set globalAlpha(v){}, set lineWidth(v){}, set globalCompositeOperation(v){} };
 function buildWorld(search){
  const els={}; const listeners={};
  const fakeSocket={ handlers:{}, emitted:[], on(ev,fn){ this.handlers[ev]=fn; }, emit(ev,m){ this.emitted.push([ev,m]); }, disconnect(){} };
